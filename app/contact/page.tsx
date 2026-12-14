@@ -2,6 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { Phone, Navigation } from "lucide-react";
 import FadeIn from "@/components/ui/fade-in";
+import {
+  CONTACT_EMAIL,
+  CONTACT_EMAIL_HREF,
+  CONTACT_PHONE,
+  CONTACT_PHONE_HREF,
+  CONTACT_WHATSAPP_HREF,
+} from "@/lib/contact";
 
 const faqs = [
   {
@@ -56,11 +63,14 @@ export default function ContactPage() {
             <Link href="/book">
               <button className="btn btn-primary">Book a slot</button>
             </Link>
-            <a href="tel:9813110577">
+            <a href={CONTACT_PHONE_HREF}>
               <button className="btn btn-ghost">
                 <Phone size={15} />
-                9813110577
+                {CONTACT_PHONE}
               </button>
+            </a>
+            <a className="btn btn-ghost" href={CONTACT_WHATSAPP_HREF} target="_blank" rel="noopener noreferrer">
+              WhatsApp us
             </a>
           </div>
         </FadeIn>
@@ -82,7 +92,7 @@ export default function ContactPage() {
           >
             <span>Bhaktapur-10 · Bhaktapur</span>
             <span>6 AM – 10 PM daily</span>
-            <span>9813110577</span>
+            <span>{CONTACT_PHONE}</span>
           </div>
         </FadeIn>
       </section>
@@ -138,8 +148,10 @@ export default function ContactPage() {
                 {[
                   { label: "Location", value: "Bhaktapur-10, Bhaktapur" },
                   { label: "Hours", value: "Open daily, 6 AM to 10 PM" },
-                  { label: "Phone", value: "9813110577" },
-                ].map(({ label, value }) => (
+                  { label: "Phone", value: CONTACT_PHONE, href: CONTACT_PHONE_HREF },
+                  { label: "Email", value: CONTACT_EMAIL, href: CONTACT_EMAIL_HREF },
+                  { label: "WhatsApp", value: CONTACT_PHONE, href: CONTACT_WHATSAPP_HREF },
+                ].map(({ label, value, href }) => (
                   <div
                     key={label}
                     style={{
@@ -163,7 +175,13 @@ export default function ContactPage() {
                     >
                       {label}
                     </span>
-                    <span style={{ fontSize: "15px", color: "var(--fg-2)" }}>{value}</span>
+                    {href ? (
+                      <a href={href} style={{ fontSize: "15px", color: "var(--fg-2)", overflowWrap: "anywhere" }}>
+                        {value}
+                      </a>
+                    ) : (
+                      <span style={{ fontSize: "15px", color: "var(--fg-2)" }}>{value}</span>
+                    )}
                   </div>
                 ))}
               </div>
@@ -366,7 +384,7 @@ export default function ContactPage() {
                 <a href="https://maps.app.goo.gl/56bzcsrhmnG6V39f6" target="_blank" rel="noreferrer">
                   <button className="btn btn-ghost">Open in Maps</button>
                 </a>
-                <a href="tel:9813110577">
+                <a href={CONTACT_PHONE_HREF}>
                   <button className="btn btn-ghost">Call for directions</button>
                 </a>
               </div>
@@ -464,7 +482,7 @@ export default function ContactPage() {
               <Link href="/book">
                 <button className="btn btn-primary btn-lg">Book now</button>
               </Link>
-              <a href="tel:9813110577">
+              <a href={CONTACT_PHONE_HREF}>
                 <button className="btn btn-ghost btn-lg">Call instead</button>
               </a>
             </div>

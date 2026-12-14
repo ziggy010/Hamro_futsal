@@ -1,6 +1,13 @@
 import Link from "next/link";
 import Button from "@/components/ui/button";
 import Image from "next/image";
+import {
+  CONTACT_EMAIL,
+  CONTACT_EMAIL_HREF,
+  CONTACT_PHONE,
+  CONTACT_PHONE_HREF,
+  CONTACT_WHATSAPP_HREF,
+} from "@/lib/contact";
 
 const quickLinks = [
   { label: "Home", href: "/" },
@@ -92,8 +99,9 @@ export default function Footer() {
 
             <div className="mt-5 space-y-3 text-[15px] text-[#94A3B8]">
               <p>Bhaktapur-10, Bhaktapur</p>
-              <p>9813110577</p>
-              <p>tajale01@email.com</p>
+              <a className="block transition hover:text-white" href={CONTACT_PHONE_HREF}>{CONTACT_PHONE}</a>
+              <a className="block transition hover:text-white" href={CONTACT_EMAIL_HREF}>{CONTACT_EMAIL}</a>
+              <a className="block transition hover:text-white" href={CONTACT_WHATSAPP_HREF} target="_blank" rel="noopener noreferrer">WhatsApp us</a>
             </div>
 
             <div className="mt-6 overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.04] shadow-[0_12px_30px_rgba(0,0,0,0.16)]">

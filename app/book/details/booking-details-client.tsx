@@ -375,7 +375,7 @@ export default function BookingDetailsClient({
                   </label>
                   <input
                     type="tel"
-                    placeholder="9813110577"
+                    placeholder="Your phone number"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     style={{
