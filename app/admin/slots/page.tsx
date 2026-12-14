@@ -7,6 +7,7 @@ import { Phone } from "lucide-react";
 import StatePanel from "@/components/ui/state-panel";
 import { getHourlyRate, type ActivityType } from "@/lib/pricing";
 import { getErrorMessage } from "@/lib/utils/error-message";
+import { venueDateKey, venueDateTime } from "@/lib/venue-time";
 
 type BookingSlotApi = {
   id: string;
@@ -34,7 +35,7 @@ type SlotRow = {
   startHour: number;
   endHour: number;
   price: number;
-  status: "available" | "booked" | "blocked";
+  status: "available" | "booked" | "blocked" | "past";
   customer?: string;
   customerPhone?: string | null;
   bookingId?: string;
@@ -54,6 +55,7 @@ function slotLabel(startHour: number, endHour: number) {
 function slotStatusColor(status: SlotRow["status"]): string {
   if (status === "available") return "#7EF7C1";
   if (status === "booked") return "var(--accent)";
+  if (status === "past") return "var(--fg-dim)";
   return "rgba(255,150,150,0.8)";
 }
 
@@ -75,11 +77,17 @@ function StatusBadge({ color, children }: { color: string; children: React.React
   );
 }
 
+/** Today's venue (Nepal) date as a local Date, for date-fns formatting. */
+function venueTodayLocal() {
+  const [y, m, d] = venueDateKey().split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
 export default function AdminSlotsPage() {
   const router = useRouter();
   const [activity, setActivity] = useState<ActivityType>("FUTSAL");
   const [courtNumber, setCourtNumber] = useState(1);
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState(() => venueTodayLocal());
   const [slots, setSlots] = useState<SlotRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -93,7 +101,7 @@ export default function AdminSlotsPage() {
   const [paymentStatus, setPaymentStatus] = useState<"PENDING" | "PAID">("PENDING");
   const hourlyRate = getHourlyRate(activity);
 
-  const weekDates = useMemo(() => Array.from({ length: 7 }).map((_, i) => addDays(new Date(), i)), []);
+  const weekDates = useMemo(() => Array.from({ length: 7 }).map((_, i) => addDays(venueTodayLocal(), i)), []);
   const targetDate = useMemo(() => format(selectedDate, "yyyy-MM-dd"), [selectedDate]);
 
   const fetchBookingCounts = useCallback(async () => {
@@ -132,7 +140,9 @@ export default function AdminSlotsPage() {
       const blockedSlots: SlotBlockApi[] = data.blockedSlots || [];
 
       const rows: SlotRow[] = [];
+      const now = new Date();
       for (let hour = 6; hour < 22; hour++) {
+        const hasStarted = venueDateTime(targetDate, hour) <= now;
         const bookingSlot = bookingSlots.find((s) => s.startHour === hour && s.endHour === hour + 1);
         const blockedSlot = blockedSlots.find((s) => s.startHour === hour && s.endHour === hour + 1);
 
@@ -163,7 +173,7 @@ export default function AdminSlotsPage() {
             startHour: hour,
             endHour: hour + 1,
             price: hourlyRate,
-            status: "available",
+            status: hasStarted ? "past" : "available",
           });
         }
       }
@@ -497,6 +507,7 @@ export default function AdminSlotsPage() {
                 <div
                   key={`${targetDate}-${slot.startHour}-${slot.endHour}`}
                   className="border-t border-[var(--line)] py-4 sm:py-5"
+                  style={{ opacity: slot.status === "past" ? 0.45 : 1 }}
                 >
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     {/* Left: time + status + info */}
@@ -506,7 +517,7 @@ export default function AdminSlotsPage() {
                           {slot.time}
                         </p>
                         <StatusBadge color={slotStatusColor(slot.status)}>
-                          {slot.status === "available" ? "Available" : slot.status === "booked" ? "Booked" : "Blocked"}
+                          {slot.status === "available" ? "Available" : slot.status === "booked" ? "Booked" : slot.status === "past" ? "Passed" : "Blocked"}
                         </StatusBadge>
                       </div>
 
@@ -524,7 +535,7 @@ export default function AdminSlotsPage() {
                             {slot.status === "booked" ? "Customer" : slot.status === "blocked" ? "Reason" : "Status"}
                           </span>
                           <span style={{ fontSize: slot.status === "booked" ? "15px" : "13px", fontWeight: slot.status === "booked" ? 600 : 400, color: slot.status === "booked" ? "var(--fg)" : "var(--fg-3)", marginTop: 2, display: "block" }}>
-                            {slot.customer || "Open for booking"}
+                            {slot.customer || (slot.status === "past" ? "Not booked" : "Open for booking")}
                           </span>
                           {slot.status === "booked" && slot.customerPhone && (
                             <a

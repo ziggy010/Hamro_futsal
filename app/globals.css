@@ -216,9 +216,12 @@ textarea {
   }
 }
 
-.page-shell {
-  will-change: transform, opacity;
-}
+/* .page-shell (components/layout/page-transition.tsx) must not get
+   will-change: transform. It would become the containing block for
+   position: fixed children, pinning them to the page, not the screen. */
+
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 
 body:has([role="dialog"]) [data-admin-bottom-nav] {
   visibility: hidden;
@@ -1146,8 +1149,12 @@ button {
   .cta-strip { align-items: flex-start; flex-direction: column; gap: 28px; }
 }
 
+/* ── booking page header ─────────────────────────────────────────── */
+.book-title { font-size: clamp(38px, 5.4vw, 72px); }
+
 /* ── booking progress steps ──────────────────────────────────────── */
 .book-progress {
+  margin-top: 40px;
   display: flex; gap: 32px; flex-wrap: wrap;
   padding-bottom: 32px;
   border-bottom: 1px solid var(--line);
@@ -1313,15 +1320,28 @@ button {
 }
 
 @media (max-width: 720px) {
+  /* Keep dates and times on the first screen. */
+  .book-title { font-size: 30px; }
+  .book-intro { display: none; }
+
   .book-progress {
+    margin-top: 18px;
     gap: 14px;
-    padding-bottom: 24px;
-    margin-bottom: 28px;
+    flex-wrap: nowrap;
+    padding-bottom: 16px;
+    margin-bottom: 20px;
   }
 
   .book-progress-step {
-    width: 100%;
+    gap: 7px;
     font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .book-progress-step .n {
+    width: 22px;
+    height: 22px;
+    font-size: 10px;
   }
 
   .book-grid {

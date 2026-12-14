@@ -183,16 +183,16 @@ export default function HomeClient() {
 
           {/* left editorial column */}
           <div className="hero-left">
-            <h1 className="hero-display">
-              <span className="hero-display-line">
+            <h1 className="hero-display" aria-label={`Where Bhaktapur plays, eats, and ${ROTATE_WORDS[0]}.`}>
+              <span className="hero-display-line" aria-hidden="true">
                 <span className="hero-display-inner">Where Bhaktapur</span>
               </span>
-              <span className="hero-display-line">
+              <span className="hero-display-line" aria-hidden="true">
                 <span className="hero-display-inner">
                   plays, eats,
                 </span>
               </span>
-              <span className="hero-display-line">
+              <span className="hero-display-line" aria-hidden="true">
                 <span className="hero-display-inner">
                   and{" "}
                   <span className="hero-rotator-slot">
@@ -200,7 +200,6 @@ export default function HomeClient() {
                       <span
                         key={w}
                         className={`hero-rotator-w${i === wordIdx ? " on" : ""}`}
-                        aria-hidden={i !== wordIdx}
                       >
                         {w}.
                       </span>
@@ -234,8 +233,8 @@ export default function HomeClient() {
 
             <dl className="hero-stats">
               <div className="hero-stat">
-                <dt>Open daily</dt>
-                <dd><b>6 AM</b><span> – 10 PM</span></dd>
+                <dt>6AM–10PM</dt>
+                <dd><b>7</b><span> days</span></dd>
               </div>
               <div className="hero-stat">
                 <dt>Pickleball</dt>
@@ -270,7 +269,7 @@ export default function HomeClient() {
           <div className="facts">
             {[
               { value: "6 AM",   label: "Opens daily" },
-              { value: "10 PM",  label: "Last slot" },
+              { value: "10 PM",  label: "Closes · last slot 9 PM" },
               { value: <>800<span style={{ fontSize: "0.45em", color: "var(--fg-dim)", marginLeft: 6, fontWeight: 500, letterSpacing: 0 }}>NPR</span></>, label: "Pickleball per hour" },
               { value: "1–2 hr", label: "Booking duration" },
             ].map((f, i) => (

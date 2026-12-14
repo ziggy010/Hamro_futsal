@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { addDays, format } from "date-fns";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, Sparkles, Trophy } from "lucide-react";
@@ -8,7 +8,7 @@ import Button from "@/components/ui/button";
 import FadeIn from "@/components/ui/fade-in";
 import StatePanel from "@/components/ui/state-panel";
 import { getHourlyRate, type ActivityType } from "@/lib/pricing";
-import { venueDateTime } from "@/lib/venue-time";
+import { venueDateKey, venueDateTime } from "@/lib/venue-time";
 
 type Slot = {
   time24: string;
@@ -41,6 +41,21 @@ type SlotBlockApi = {
 /* ── helpers ─────────────────────────────────────────────────────── */
 function hasSlotStarted(targetDate: Date, startHour: number, now = new Date()) {
   return venueDateTime(format(targetDate, "yyyy-MM-dd"), startHour) <= now;
+}
+
+const LAST_START_HOUR = 21;
+
+/** Today's venue (Nepal) date as a local Date, for date-fns formatting. */
+function venueTodayLocal() {
+  const [y, m, d] = venueDateKey().split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** The next 7 bookable days, starting tomorrow once today's last slot has started. */
+function bookableDates() {
+  const today = venueTodayLocal();
+  const first = hasSlotStarted(today, LAST_START_HOUR) ? addDays(today, 1) : today;
+  return Array.from({ length: 7 }).map((_, i) => addDays(first, i));
 }
 
 function buildSlotsFromApi(
@@ -93,7 +108,8 @@ export default function BookingPage() {
   const hourlyRate = getHourlyRate(activity);
   const isPickleball = activity === "PICKLEBALL";
 
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [dates] = useState(bookableDates);
+  const [selectedDate, setSelectedDate] = useState(() => dates[0]);
   const [courtNumber, setCourtNumber] = useState(1);
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]);
@@ -101,10 +117,8 @@ export default function BookingPage() {
   const [slotsError, setSlotsError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
 
-  const dates = useMemo(
-    () => Array.from({ length: 7 }).map((_, i) => addDays(new Date(), i)),
-    [],
-  );
+  const todayKey = format(venueTodayLocal(), "yyyy-MM-dd");
+  const isSelectedToday = format(selectedDate, "yyyy-MM-dd") === todayKey;
 
   const fetchSlotsForDate = useEffectEvent(async (date: Date, signal: AbortSignal) => {
     const dateKey = format(date, "yyyy-MM-dd");
@@ -214,7 +228,7 @@ export default function BookingPage() {
 
   return (
     <main className="min-h-screen pb-28">
-      <section className="container" style={{ paddingTop: "clamp(32px,4vw,64px)", paddingBottom: "clamp(48px,5vw,80px)" }}>
+      <section className="container" style={{ paddingTop: "clamp(20px,4vw,64px)", paddingBottom: "clamp(48px,5vw,80px)" }}>
 
         {/* ── HEADER ─────────────────────────────────────────────── */}
         <FadeIn>
@@ -222,10 +236,10 @@ export default function BookingPage() {
             <span className="num">B</span>
             {isPickleball ? "Pickleball booking" : "Futsal booking"}
           </span>
-          <h1 style={{ fontFamily: "var(--f-sans)", fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 1, fontSize: "clamp(38px,5.4vw,72px)", margin: "16px 0 0", color: "var(--fg)" }}>
+          <h1 className="book-title" style={{ fontFamily: "var(--f-sans)", fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 1, margin: "16px 0 0", color: "var(--fg)" }}>
             Book {isPickleball ? "a pickleball court" : "the futsal"}.<br />Pick your time.
           </h1>
-          <p style={{ marginTop: 24, fontSize: "clamp(15px,1.2vw,18px)", lineHeight: 1.6, color: "var(--fg-3)", maxWidth: "56ch" }}>
+          <p className="book-intro" style={{ marginTop: 24, fontSize: "clamp(15px,1.2vw,18px)", lineHeight: 1.6, color: "var(--fg-3)", maxWidth: "56ch" }}>
             {isPickleball
               ? "Choose Court 1 or Court 2, then reserve one or two consecutive hours."
               : "Choose your preferred time, then add your contact details to reserve it."}
@@ -234,7 +248,7 @@ export default function BookingPage() {
 
         {/* ── PROGRESS ────────────────────────────────────────────── */}
         <FadeIn>
-          <div className="book-progress" style={{ marginTop: 40 }}>
+          <div className="book-progress">
             {[
               { n: "1", label: "Date & slot", active: true },
               { n: "2", label: "Your details", active: false },
@@ -293,7 +307,7 @@ export default function BookingPage() {
                   </span>
                 </div>
                 <div className="date-strip">
-                  {dates.map((d, i) => {
+                  {dates.map((d) => {
                     const isActive = format(d, "yyyy-MM-dd") === format(selectedDate, "yyyy-MM-dd");
                     return (
                       <button
@@ -304,7 +318,7 @@ export default function BookingPage() {
                         onClick={() => { setSelectedDate(d); setSelectedSlots([]); }}
                       >
                         <div className="date-cell-dow">
-                          {i === 0 ? "Today" : format(d, "EEE")}
+                          {format(d, "yyyy-MM-dd") === todayKey ? "Today" : format(d, "EEE")}
                         </div>
                         <div className="date-cell-day">{format(d, "d")}</div>
                         <div className="date-cell-month">{format(d, "MMM")}</div>
@@ -386,7 +400,7 @@ export default function BookingPage() {
                   ) : slotsError ? null : slots.length === 0 ? (
                     <div className="slot-board-state">
                       <StatePanel
-                        title="No times left today"
+                        title={isSelectedToday ? "No times left today" : "No times available"}
                         text="Choose another date to see its available times."
                         className="rounded-[20px] p-4 shadow-none"
                       />
@@ -511,7 +525,9 @@ export default function BookingPage() {
                 {format(selectedDate, "EEE, MMM d")}
               </p>
               <p style={{ fontSize: 13, color: "var(--fg-3)", margin: "4px 0 0" }}>
-                {selectedSlots.length} hour{selectedSlots.length > 1 ? "s" : ""} selected
+                {sortedSelected.length > 0
+                  ? `${to12HourStart(sortedSelected[0].time24)} · ${sortedSelected.length} hour${sortedSelected.length > 1 ? "s" : ""}`
+                  : `${selectedSlots.length} hour${selectedSlots.length > 1 ? "s" : ""} selected`}
               </p>
               <p style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.03em", color: "var(--fg)", margin: "2px 0 0" }}>
                 NPR {total.toLocaleString()}
