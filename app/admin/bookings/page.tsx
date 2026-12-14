@@ -6,6 +6,7 @@ import { CalendarDays, Phone, Search, User } from "lucide-react";
 import ModalShell from "@/components/ui/modal-shell";
 import StatePanel from "@/components/ui/state-panel";
 import { getErrorMessage } from "@/lib/utils/error-message";
+import { bookingEnd, bookingStart, storedDateKey, venueDateKey } from "@/lib/venue-time";
 
 type BookingApi = {
   id: string;
@@ -14,7 +15,8 @@ type BookingApi = {
     | "OPEN_PENDING_FILL"
     | "OPEN_CONFIRMED"
     | "OPEN_EXPIRED"
-    | "CANCELLED";
+    | "CANCELLED"
+    | "NO_SHOW";
   bookingDate: string;
   paymentStatus: "PENDING" | "PAID";
   paidAt?: string | null;
@@ -44,20 +46,14 @@ function formatDateLabel(dateString: string) {
 }
 
 function isBookingFinished(booking: BookingApi) {
-  const now = new Date();
-  const bookingDate = new Date(booking.bookingDate);
-  bookingDate.setHours(0, 0, 0, 0);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  if (bookingDate.getTime() < today.getTime()) return true;
-  if (bookingDate.getTime() > today.getTime()) return false;
-  const lastEndHour = Math.max(...booking.slots.map((s) => s.endHour));
-  return now.getHours() >= lastEndHour;
+  if (booking.slots.length === 0) return true;
+  return bookingEnd(booking.bookingDate, booking.slots) <= new Date();
 }
 
 function statusColor(status: BookingApi["status"]): string {
   if (status === "PRIVATE_CONFIRMED" || status === "OPEN_CONFIRMED") return "var(--accent)";
   if (status === "OPEN_PENDING_FILL") return "#F4D35E";
+  if (status === "NO_SHOW") return "#FB923C";
   return "rgba(255,150,150,0.8)";
 }
 
@@ -66,11 +62,20 @@ function statusLabel(status: BookingApi["status"]): string {
   if (status === "OPEN_PENDING_FILL") return "Pending";
   if (status === "OPEN_CONFIRMED") return "Confirmed";
   if (status === "OPEN_EXPIRED") return "Expired";
+  if (status === "NO_SHOW") return "No-show";
   return "Cancelled";
 }
 
 function canManageBooking(booking: BookingApi) {
   return booking.status !== "CANCELLED" && booking.status !== "OPEN_EXPIRED";
+}
+
+function isActiveBooking(booking: BookingApi) {
+  return booking.status === "PRIVATE_CONFIRMED" || booking.status === "OPEN_PENDING_FILL" || booking.status === "OPEN_CONFIRMED";
+}
+
+function hasGameStarted(booking: BookingApi) {
+  return booking.slots.length > 0 && bookingStart(booking.bookingDate, booking.slots) <= new Date();
 }
 
 function StatusBadge({ color, children }: { color: string; children: React.ReactNode }) {
@@ -162,6 +167,28 @@ export default function AdminBookingsPage() {
     }
   };
 
+  const handleNoShow = async (booking: BookingApi, noShow: boolean) => {
+    if (noShow && !confirm(`Mark ${booking.user.name} as a no-show for this booking?`)) return;
+    try {
+      setProcessingId(booking.id);
+      setActionError("");
+      setActionMessage("");
+      const res = await fetch("/api/bookings/no-show", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId: booking.id, noShow }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Failed to update no-show");
+      setActionMessage(noShow ? `${booking.user.name} marked as a no-show.` : "No-show removed.");
+      await fetchBookings();
+    } catch (err: unknown) {
+      setActionError(getErrorMessage(err, "Error updating no-show"));
+    } finally {
+      setProcessingId("");
+    }
+  };
+
   const handleCancelBooking = async (bookingId: string) => {
     if (!confirm("Cancel this booking?")) return;
     try {
@@ -185,8 +212,7 @@ export default function AdminBookingsPage() {
   };
 
   const filteredBookings = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = venueDateKey();
     return bookings.filter((booking) => {
       const matchesSearch =
         booking.user.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -194,9 +220,7 @@ export default function AdminBookingsPage() {
         booking.id.toLowerCase().includes(search.toLowerCase());
       let matchesDate = true;
       if (dateFilter === "TODAY") {
-        const bd = new Date(booking.bookingDate);
-        bd.setHours(0, 0, 0, 0);
-        matchesDate = bd.getTime() === today.getTime();
+        matchesDate = storedDateKey(booking.bookingDate) === today;
       }
       return matchesSearch && matchesDate;
     });
@@ -206,17 +230,20 @@ export default function AdminBookingsPage() {
   const finishedBookings = useMemo(() => filteredBookings.filter((b) => isBookingFinished(b)), [filteredBookings]);
 
   const todaysBookingsCount = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return bookings.filter((b) => {
-      const bd = new Date(b.bookingDate);
-      bd.setHours(0, 0, 0, 0);
-      return bd.getTime() === today.getTime();
-    }).length;
+    const today = venueDateKey();
+    return bookings.filter((b) => storedDateKey(b.bookingDate) === today).length;
   }, [bookings]);
 
   const upcomingCount = useMemo(() => bookings.filter((b) => !isBookingFinished(b)).length, [bookings]);
-  const pendingPaymentCount = useMemo(() => bookings.filter((b) => b.paymentStatus === "PENDING" && canManageBooking(b)).length, [bookings]);
+  const pendingPaymentCount = useMemo(() => bookings.filter((b) => b.paymentStatus === "PENDING" && isActiveBooking(b)).length, [bookings]);
+
+  const noShowCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const b of bookings) {
+      if (b.status === "NO_SHOW") counts[b.user.id] = (counts[b.user.id] || 0) + 1;
+    }
+    return counts;
+  }, [bookings]);
 
   const filterBtnStyle = (active: boolean): React.CSSProperties => ({
     padding: "0.375rem 0.875rem",
@@ -231,6 +258,9 @@ export default function AdminBookingsPage() {
 
   function BookingCard({ booking, past }: { booking: BookingApi; past?: boolean }) {
     const canManage = canManageBooking(booking);
+    const canCancel = isActiveBooking(booking);
+    const canMarkNoShow = isActiveBooking(booking) && hasGameStarted(booking);
+    const customerNoShows = noShowCounts[booking.user.id] || 0;
     return (
       <div
         style={{
@@ -272,6 +302,14 @@ export default function AdminBookingsPage() {
           <div style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
             <User size={14} style={{ color: "var(--fg-dim)" }} />
             <span style={{ fontSize: "15px", color: "var(--fg-3)" }}>{booking.user.name}</span>
+            {customerNoShows > 0 && (
+              <span
+                title={`${customerNoShows} no-show${customerNoShows === 1 ? "" : "s"} on record`}
+                style={{ fontSize: "11px", fontWeight: 600, padding: "2px 8px", borderRadius: "999px", border: `1px solid ${customerNoShows >= 2 ? "rgba(251,146,60,0.5)" : "var(--line)"}`, color: customerNoShows >= 2 ? "#FB923C" : "var(--fg-dim)", whiteSpace: "nowrap" }}
+              >
+                {customerNoShows >= 2 ? `Repeat no-show · ${customerNoShows}` : "1 no-show"}
+              </span>
+            )}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
             <Phone size={14} style={{ color: "var(--fg-dim)" }} />
@@ -306,25 +344,57 @@ export default function AdminBookingsPage() {
                   {booking.paymentStatus === "PAID" ? "Paid" : "Inactive"}
                 </button>
               )}
-              <button
-                className="btn btn-ghost btn-sm"
-                onClick={() => handleCancelBooking(booking.id)}
-                disabled={!canManage || processingId === booking.id}
-                style={{ opacity: !canManage ? 0.4 : 1 }}
-              >
-                {processingId === booking.id ? "Updating..." : canManage ? "Cancel" : "Inactive"}
-              </button>
+              {canMarkNoShow ? (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => handleNoShow(booking, true)}
+                  disabled={processingId === booking.id}
+                >
+                  No-show
+                </button>
+              ) : (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => handleCancelBooking(booking.id)}
+                  disabled={!canCancel || processingId === booking.id}
+                  style={{ opacity: !canCancel ? 0.4 : 1 }}
+                >
+                  {processingId === booking.id ? "Updating..." : canCancel ? "Cancel" : "Inactive"}
+                </button>
+              )}
             </div>
           )}
 
-          {past && booking.paymentStatus === "PENDING" && canManage && (
-            <button
-              className="btn btn-primary btn-sm"
-              onClick={() => openPaymentDialog(booking)}
-              disabled={processingId === booking.id}
-            >
-              {processingId === booking.id ? "Updating..." : "Mark paid"}
-            </button>
+          {past && (
+            <div style={{ display: "flex", gap: "0.5rem" }}>
+              {booking.paymentStatus === "PENDING" && canManage && (
+                <button
+                  className="btn btn-primary btn-sm"
+                  onClick={() => openPaymentDialog(booking)}
+                  disabled={processingId === booking.id}
+                >
+                  {processingId === booking.id ? "Updating..." : "Mark paid"}
+                </button>
+              )}
+              {canMarkNoShow && (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => handleNoShow(booking, true)}
+                  disabled={processingId === booking.id}
+                >
+                  No-show
+                </button>
+              )}
+              {booking.status === "NO_SHOW" && (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => handleNoShow(booking, false)}
+                  disabled={processingId === booking.id}
+                >
+                  Undo no-show
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>

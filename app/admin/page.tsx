@@ -5,6 +5,7 @@ import Link from "next/link";
 import FadeIn from "@/components/ui/fade-in";
 import StatePanel from "@/components/ui/state-panel";
 import { getErrorMessage } from "@/lib/utils/error-message";
+import { storedDateKey, venueDateKey } from "@/lib/venue-time";
 
 type BookingApi = {
   id: string;
@@ -13,7 +14,8 @@ type BookingApi = {
     | "OPEN_PENDING_FILL"
     | "OPEN_CONFIRMED"
     | "OPEN_EXPIRED"
-    | "CANCELLED";
+    | "CANCELLED"
+    | "NO_SHOW";
   bookingDate: string;
   totalPrice: number;
   paidAmount?: number | null;
@@ -22,18 +24,6 @@ type BookingApi = {
   user: { id: string; name: string; phone: string };
   slots: { id: string; startHour: number; endHour: number; price: number }[];
 };
-
-function startOfToday() {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-function endOfToday() {
-  const d = new Date();
-  d.setHours(23, 59, 59, 999);
-  return d;
-}
 
 function hourTo12(hour: number) {
   const suffix = hour >= 12 ? "PM" : "AM";
@@ -58,6 +48,7 @@ function bookingStatusLabel(status: BookingApi["status"]): string {
   if (status === "OPEN_PENDING_FILL") return "Pending";
   if (status === "OPEN_CONFIRMED") return "Confirmed";
   if (status === "OPEN_EXPIRED") return "Expired";
+  if (status === "NO_SHOW") return "No-show";
   return "Cancelled";
 }
 
@@ -100,17 +91,14 @@ export default function AdminDashboard() {
 
   useEffect(() => { fetchDashboardData(); }, []);
 
-  const todayStart = useMemo(() => startOfToday(), []);
-  const todayEnd = useMemo(() => endOfToday(), []);
+  const todayKey = useMemo(() => venueDateKey(), []);
 
   const todaysBookings = useMemo(() =>
-    bookings.filter((b) => {
-      const d = new Date(b.bookingDate);
-      return d >= todayStart && d <= todayEnd;
-    }), [bookings, todayStart, todayEnd]);
+    bookings.filter((b) => storedDateKey(b.bookingDate) === todayKey),
+    [bookings, todayKey]);
 
   const activeTodaysBookings = useMemo(() =>
-    todaysBookings.filter((b) => b.status !== "CANCELLED" && b.status !== "OPEN_EXPIRED"),
+    todaysBookings.filter((b) => b.status !== "CANCELLED" && b.status !== "OPEN_EXPIRED" && b.status !== "NO_SHOW"),
     [todaysBookings]);
 
   const todaysSales = useMemo(() =>

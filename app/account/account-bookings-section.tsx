@@ -5,6 +5,7 @@ import { format } from "date-fns";
 import { CalendarDays } from "lucide-react";
 import StatePanel from "@/components/ui/state-panel";
 import { getErrorMessage } from "@/lib/utils/error-message";
+import { bookingEnd, bookingStart } from "@/lib/venue-time";
 
 type Slot = {
   id: string;
@@ -44,6 +45,7 @@ function statusLabel(status: string) {
   if (status === "OPEN_CONFIRMED") return "Confirmed";
   if (status === "OPEN_EXPIRED") return "Expired";
   if (status === "CANCELLED") return "Cancelled";
+  if (status === "NO_SHOW") return "Missed";
   return status;
 }
 
@@ -60,18 +62,13 @@ function statusColor(status: string) {
 function canCancelBooking(booking: Booking) {
   if (booking.status === "CANCELLED" || booking.status === "OPEN_EXPIRED" || booking.slots.length === 0)
     return false;
-  const earliestStartHour = Math.min(...booking.slots.map((s) => s.startHour));
-  const gameStart = new Date(booking.bookingDate);
-  gameStart.setHours(earliestStartHour, 0, 0, 0);
+  const gameStart = bookingStart(booking.bookingDate, booking.slots);
   return gameStart.getTime() - Date.now() > 5 * 60 * 60 * 1000;
 }
 
 function hasBookingEnded(booking: Booking) {
   if (booking.slots.length === 0) return true;
-  const latestEndHour = Math.max(...booking.slots.map((s) => s.endHour));
-  const gameEnd = new Date(booking.bookingDate);
-  gameEnd.setHours(latestEndHour, 0, 0, 0);
-  return gameEnd <= new Date();
+  return bookingEnd(booking.bookingDate, booking.slots) <= new Date();
 }
 
 function BookingRow({ booking, past, onCancel, cancelling }: {

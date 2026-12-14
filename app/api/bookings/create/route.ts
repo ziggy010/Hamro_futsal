@@ -8,6 +8,7 @@ import { OPEN_GAMES_ENABLED } from "../../../../lib/features";
 import { bookingEmail, emailConfigured, sendEmail } from "@/lib/email";
 import { clientIp, rateLimited } from "@/lib/rate-limit";
 import { normalizeSlots, type IncomingSlot } from "@/lib/booking-rules";
+import { bookingStart, parseDateKey } from "@/lib/venue-time";
 
 type BookingBody = {
   name: string;
@@ -21,19 +22,6 @@ type BookingBody = {
   activity?: ActivityType;
   courtNumber?: number;
 };
-
-function startOfDay(date: Date) {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-function getGameStart(date: Date, slots: IncomingSlot[]) {
-  const earliestStartHour = Math.min(...slots.map((slot) => slot.startHour));
-  const gameStart = new Date(date);
-  gameStart.setHours(earliestStartHour, 0, 0, 0);
-  return gameStart;
-}
 
 export async function POST(req: Request) {
   try {
@@ -99,9 +87,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const normalizedDate = startOfDay(new Date(bookingDate));
+    const normalizedDate = parseDateKey(bookingDate);
 
-    if (Number.isNaN(normalizedDate.getTime())) {
+    if (!normalizedDate) {
       return NextResponse.json(
         { error: "Invalid booking date" },
         { status: 400 },
@@ -109,7 +97,7 @@ export async function POST(req: Request) {
     }
 
     const now = new Date();
-    const gameStart = getGameStart(normalizedDate, normalizedSlots);
+    const gameStart = bookingStart(normalizedDate, normalizedSlots);
 
     if (gameStart <= now) {
       return NextResponse.json(

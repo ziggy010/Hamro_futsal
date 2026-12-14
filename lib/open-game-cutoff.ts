@@ -1,3 +1,5 @@
+import { venueDateTime } from "./venue-time";
+
 export const OPEN_GAME_CUTOFF_HOURS = 4;
 
 type SlotLike = {
@@ -13,7 +15,5 @@ export function getOpenGameCutoffTime(
   }
 
   const earliestStartHour = Math.min(...slots.map((slot) => slot.startHour));
-  const cutoffTime = new Date(bookingDate);
-  cutoffTime.setHours(earliestStartHour - OPEN_GAME_CUTOFF_HOURS, 0, 0, 0);
-  return cutoffTime;
+  return venueDateTime(bookingDate, earliestStartHour - OPEN_GAME_CUTOFF_HOURS);
 }

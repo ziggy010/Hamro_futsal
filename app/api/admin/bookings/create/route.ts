@@ -3,6 +3,7 @@ import { prisma } from "../../../../../src/lib/prisma";
 import { requireAdmin } from "../../../../../src/lib/require-admin";
 import { getHourlyRate, type ActivityType } from "../../../../../lib/pricing";
 import { getErrorMessage, isUnauthorizedError } from "@/lib/utils/error-message";
+import { parseDateKey, venueDateTime } from "@/lib/venue-time";
 
 type AdminBookingBody = {
   name?: string;
@@ -14,12 +15,6 @@ type AdminBookingBody = {
   courtNumber?: number;
   paymentStatus?: "PENDING" | "PAID";
 };
-
-function startOfDay(date: Date) {
-  const normalized = new Date(date);
-  normalized.setHours(0, 0, 0, 0);
-  return normalized;
-}
 
 export async function POST(req: Request) {
   try {
@@ -53,13 +48,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid slot or court" }, { status: 400 });
     }
 
-    const bookingDate = startOfDay(new Date(body.bookingDate));
-    if (Number.isNaN(bookingDate.getTime())) {
+    const bookingDate = parseDateKey(body.bookingDate);
+    if (!bookingDate) {
       return NextResponse.json({ error: "Invalid booking date" }, { status: 400 });
     }
 
-    const slotStart = new Date(bookingDate);
-    slotStart.setHours(startHour, 0, 0, 0);
+    const slotStart = venueDateTime(bookingDate, startHour);
     if (slotStart <= new Date()) {
       return NextResponse.json({ error: "Only upcoming slots can be booked" }, { status: 400 });
     }

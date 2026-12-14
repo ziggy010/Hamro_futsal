@@ -20,6 +20,7 @@ type Customer = {
   email: string | null;
   createdAt: string;
   bookingCount: number;
+  noShowCount: number;
   paidBookingCount: number;
   lifetimeSpend: number;
   lastBookingAt: string | null;
@@ -32,6 +33,7 @@ type CustomerResponse = {
   summary: {
     totalCustomers: number;
     returningCustomers: number;
+    repeatNoShowCustomers: number;
     totalBookings: number;
     lifetimeRevenue: number;
   };
@@ -51,6 +53,7 @@ export default function AdminCustomersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [noShowsOnly, setNoShowsOnly] = useState(false);
 
   const fetchCustomers = async () => {
     try {
@@ -72,19 +75,19 @@ export default function AdminCustomersPage() {
 
   const filteredCustomers = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return data?.customers ?? [];
-
     return (data?.customers ?? []).filter((customer) =>
-      [customer.name, customer.phone, customer.email].some((value) =>
-        value?.toLowerCase().includes(query),
-      ),
+      (!noShowsOnly || customer.noShowCount > 0) &&
+      (!query ||
+        [customer.name, customer.phone, customer.email].some((value) =>
+          value?.toLowerCase().includes(query),
+        )),
     );
-  }, [data, search]);
+  }, [data, search, noShowsOnly]);
 
   const stats = [
     { label: "Customers", value: data?.summary.totalCustomers ?? 0 },
     { label: "Returning", value: data?.summary.returningCustomers ?? 0 },
-    { label: "Bookings", value: data?.summary.totalBookings ?? 0 },
+    { label: "Repeat no-shows", value: data?.summary.repeatNoShowCustomers ?? 0 },
     {
       label: "Lifetime collected",
       value: `NPR ${(data?.summary.lifetimeRevenue ?? 0).toLocaleString()}`,
@@ -110,7 +113,7 @@ export default function AdminCustomersPage() {
             {stats.map((stat, index) => (
               <div
                 key={stat.label}
-                className={`py-4 ${index % 2 === 1 ? "pl-4" : "pr-4"} ${index > 1 ? "border-t border-[var(--line)] lg:border-t-0" : ""} ${index > 0 ? "lg:border-l lg:pl-5" : ""}`}
+                className={`border-[var(--line)] py-4 ${index % 2 === 1 ? "pl-4" : "pr-4"} ${index > 1 ? "border-t border-[var(--line)] lg:border-t-0" : ""} ${index > 0 ? "lg:border-l lg:pl-5" : ""}`}
               >
                 <span className="block font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
                   {stat.label}
@@ -154,6 +157,15 @@ export default function AdminCustomersPage() {
                   {filteredCustomers.length} customer{filteredCustomers.length === 1 ? "" : "s"}
                 </p>
               </div>
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <button
+                type="button"
+                aria-pressed={noShowsOnly}
+                onClick={() => setNoShowsOnly((value) => !value)}
+                className={`rounded-full border px-3.5 py-2 text-[13px] transition ${noShowsOnly ? "border-[#FB923C]/60 bg-[#FB923C]/10 text-[#FB923C]" : "border-[var(--line)] text-[var(--fg-dim)] hover:text-white"}`}
+              >
+                Has no-shows
+              </button>
               <div className="relative w-full sm:w-[320px]">
                 <Search
                   size={14}
@@ -166,6 +178,7 @@ export default function AdminCustomersPage() {
                   placeholder="Search name, phone, or email"
                   className="w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] py-2.5 pl-9 pr-3 text-sm text-white outline-none transition focus:border-[var(--accent)]"
                 />
+              </div>
               </div>
             </div>
 
@@ -182,8 +195,8 @@ export default function AdminCustomersPage() {
               ) : filteredCustomers.length === 0 ? (
                 <div className="py-8">
                   <StatePanel
-                    title={search ? "No customers match that search" : "No customers yet"}
-                    text={search ? "Try a different name, phone number, or email." : "Customers will appear here after their first account or venue booking."}
+                    title={search || noShowsOnly ? "No customers match these filters" : "No customers yet"}
+                    text={noShowsOnly ? "No customer has a no-show on record." : search ? "Try a different name, phone number, or email." : "Customers will appear here after their first account or venue booking."}
                     className="rounded-[20px] p-5 shadow-none"
                   />
                 </div>
@@ -228,6 +241,13 @@ export default function AdminCustomersPage() {
                       <p className="mt-1 text-[11px] text-[var(--fg-dim)]">
                         {customer.paidBookingCount} paid
                       </p>
+                      {customer.noShowCount > 0 && (
+                        <p
+                          className={`mt-1.5 inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold ${customer.noShowCount >= 2 ? "border-[#FB923C]/50 text-[#FB923C]" : "border-[var(--line)] text-[var(--fg-3)]"}`}
+                        >
+                          {customer.noShowCount >= 2 ? `Repeat no-show · ${customer.noShowCount}` : "1 no-show"}
+                        </p>
+                      )}
                     </div>
 
                     <div>

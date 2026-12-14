@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "../../../../src/lib/prisma";
 import { auth } from "../../../../auth";
 import { getOpenGameCutoffTime } from "../../../../lib/open-game-cutoff";
+import { bookingStart } from "@/lib/venue-time";
 
 type JoinBody = {
   openGameId: string;
@@ -15,11 +16,7 @@ function hasGameStarted(
 ) {
   if (slots.length === 0) return true;
 
-  const earliestStartHour = Math.min(...slots.map((slot) => slot.startHour));
-  const gameStart = new Date(bookingDate);
-  gameStart.setHours(earliestStartHour, 0, 0, 0);
-
-  return gameStart <= now;
+  return bookingStart(bookingDate, slots) <= now;
 }
 
 export async function POST(req: Request) {

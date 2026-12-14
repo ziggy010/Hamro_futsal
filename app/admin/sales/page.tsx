@@ -6,6 +6,7 @@ import { CircleDollarSign, CreditCard, ReceiptText, Wallet } from "lucide-react"
 import FadeIn from "@/components/ui/fade-in";
 import StatePanel from "@/components/ui/state-panel";
 import { getErrorMessage } from "@/lib/utils/error-message";
+import SalesInsights from "@/components/admin/sales-insights";
 
 type Booking = {
   id: string;
@@ -110,7 +111,7 @@ export default function AdminSalesPage() {
             Sales overview.
           </h1>
           <p style={{ marginTop: "1rem", fontSize: "16px", lineHeight: 1.7, color: "var(--fg-3)", maxWidth: "52ch" }}>
-            Track today&apos;s collected revenue, pending payments, and booking activity driving venue income.
+            Today&apos;s takings first, then weekly and monthly trends, futsal vs pickleball, and which hours sell.
           </p>
         </FadeIn>
 
@@ -302,6 +303,10 @@ export default function AdminSalesPage() {
             </FadeIn>
           </div>
         ) : null}
+
+        <div style={{ marginTop: "2.5rem" }}>
+          <SalesInsights />
+        </div>
       </section>
     </main>
   );

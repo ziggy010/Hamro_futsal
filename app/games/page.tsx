@@ -13,6 +13,7 @@ import { ArrowRight } from "lucide-react";
 import FadeIn from "@/components/ui/fade-in";
 import ModalShell from "@/components/ui/modal-shell";
 import StatePanel from "@/components/ui/state-panel";
+import { bookingStart } from "@/lib/venue-time";
 import { useSession } from "next-auth/react";
 
 type ApiSlot = {
@@ -115,14 +116,7 @@ function getCutoffDetails(cutoffTime: Date) {
 function hasGameStarted(game: ApiOpenGame) {
   if (!game.booking.slots.length) return true;
 
-  const bookingDate = parseISO(game.booking.bookingDate);
-  const earliestStartHour = Math.min(
-    ...game.booking.slots.map((slot) => slot.startHour),
-  );
-  const gameStart = new Date(bookingDate);
-  gameStart.setHours(earliestStartHour, 0, 0, 0);
-
-  return gameStart <= new Date();
+  return bookingStart(game.booking.bookingDate, game.booking.slots) <= new Date();
 }
 
 const joinRules = [

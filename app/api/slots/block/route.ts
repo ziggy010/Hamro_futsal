@@ -5,6 +5,7 @@ import {
   getErrorMessage,
   isUnauthorizedError,
 } from "@/lib/utils/error-message";
+import { parseDateKey } from "@/lib/venue-time";
 
 type BlockSlotBody = {
   blockDate: string;
@@ -15,12 +16,6 @@ type BlockSlotBody = {
   activity?: "FUTSAL" | "PICKLEBALL";
   courtNumber?: number;
 };
-
-function startOfDay(date: Date) {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
 
 export async function POST(req: Request) {
   try {
@@ -60,7 +55,10 @@ export async function POST(req: Request) {
       );
     }
 
-    const normalizedDate = startOfDay(new Date(blockDate));
+    const normalizedDate = parseDateKey(blockDate);
+    if (!normalizedDate) {
+      return NextResponse.json({ error: "Invalid block date" }, { status: 400 });
+    }
 
     const existingBookingSlot = await prisma.bookingSlot.findFirst({
       where: {

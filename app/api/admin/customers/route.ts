@@ -24,6 +24,9 @@ export async function GET() {
         phone: true,
         email: true,
         createdAt: true,
+        _count: {
+          select: { bookings: { where: { status: "NO_SHOW" } } },
+        },
         bookings: {
           where: { status: { in: [...countedStatuses] } },
           select: {
@@ -69,6 +72,7 @@ export async function GET() {
           email: user.email,
           createdAt: user.createdAt,
           bookingCount: user.bookings.length,
+          noShowCount: user._count.bookings,
           paidBookingCount: paidBookings.length,
           lifetimeSpend,
           lastBookingAt,
@@ -93,6 +97,8 @@ export async function GET() {
       summary: {
         totalCustomers: customers.length,
         returningCustomers: customers.filter((customer) => customer.bookingCount > 1)
+          .length,
+        repeatNoShowCustomers: customers.filter((customer) => customer.noShowCount >= 2)
           .length,
         totalBookings: customers.reduce(
           (sum, customer) => sum + customer.bookingCount,

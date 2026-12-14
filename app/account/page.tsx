@@ -4,6 +4,7 @@ import { prisma } from "../../src/lib/prisma";
 import AccountProfileCard from "./account-profile-card";
 import AccountBookingsSection from "./account-bookings-section";
 import FadeIn from "@/components/ui/fade-in";
+import { bookingEnd } from "@/lib/venue-time";
 
 type Slot = {
   id: string;
@@ -25,10 +26,7 @@ type Booking = {
 
 function hasBookingEnded(booking: Booking) {
   if (!booking.slots.length) return true;
-  const latestEndHour = Math.max(...booking.slots.map((s) => s.endHour));
-  const gameEnd = new Date(booking.bookingDate);
-  gameEnd.setHours(latestEndHour, 0, 0, 0);
-  return gameEnd <= new Date();
+  return bookingEnd(booking.bookingDate, booking.slots) <= new Date();
 }
 
 export default async function AccountPage() {

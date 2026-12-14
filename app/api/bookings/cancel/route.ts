@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "../../../../auth";
 import { prisma } from "../../../../src/lib/prisma";
+import { bookingStart } from "@/lib/venue-time";
 
 function canCancelBooking(
   bookingDate: Date,
@@ -9,10 +10,7 @@ function canCancelBooking(
 ) {
   if (slots.length === 0) return false;
 
-  const earliestStartHour = Math.min(...slots.map((slot) => slot.startHour));
-  const gameStart = new Date(bookingDate);
-  gameStart.setHours(earliestStartHour, 0, 0, 0);
-
+  const gameStart = bookingStart(bookingDate, slots);
   return gameStart.getTime() - now.getTime() > 5 * 60 * 60 * 1000;
 }
 
@@ -58,7 +56,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Booking not found" }, { status: 404 });
     }
 
-    if (booking.status === "CANCELLED" || booking.status === "OPEN_EXPIRED") {
+    if (booking.status === "CANCELLED" || booking.status === "OPEN_EXPIRED" || booking.status === "NO_SHOW") {
       return NextResponse.json(
         { error: "Booking is no longer active" },
         { status: 400 },

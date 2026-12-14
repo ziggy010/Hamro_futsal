@@ -8,6 +8,7 @@ import Button from "@/components/ui/button";
 import FadeIn from "@/components/ui/fade-in";
 import StatePanel from "@/components/ui/state-panel";
 import { getHourlyRate, type ActivityType } from "@/lib/pricing";
+import { venueDateTime } from "@/lib/venue-time";
 
 type Slot = {
   time24: string;
@@ -39,9 +40,7 @@ type SlotBlockApi = {
 
 /* ── helpers ─────────────────────────────────────────────────────── */
 function hasSlotStarted(targetDate: Date, startHour: number, now = new Date()) {
-  const slotStart = new Date(targetDate);
-  slotStart.setHours(startHour, 0, 0, 0);
-  return slotStart <= now;
+  return venueDateTime(format(targetDate, "yyyy-MM-dd"), startHour) <= now;
 }
 
 function buildSlotsFromApi(

@@ -1,12 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "../../../auth";
 import { prisma } from "../../../src/lib/prisma";
-
-function startOfDay(date: Date) {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
+import { parseDateKey, venueToday } from "@/lib/venue-time";
 
 function getActivity(value: string | null) {
   return value === "PICKLEBALL" ? "PICKLEBALL" : "FUTSAL";
@@ -28,7 +23,7 @@ export async function GET(req: Request) {
     const activity = getActivity(searchParams.get("activity"));
     const courtNumber = getCourtNumber(searchParams.get("court"), activity);
 
-    const targetDate = startOfDay(dateParam ? new Date(dateParam) : new Date());
+    const targetDate = parseDateKey(dateParam) ?? venueToday();
 
     const bookingSlots = await prisma.bookingSlot.findMany({
       where: {

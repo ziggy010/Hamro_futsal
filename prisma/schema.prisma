@@ -19,6 +19,7 @@ enum BookingStatus {
   OPEN_CONFIRMED
   OPEN_EXPIRED
   CANCELLED
+  NO_SHOW
 }
 
 enum UserRole {

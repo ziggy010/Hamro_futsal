@@ -5,20 +5,10 @@ import {
   getErrorMessage,
   isUnauthorizedError,
 } from "@/lib/utils/error-message";
+import { parseDateKey, storedDateKey } from "@/lib/venue-time";
 
 function parseDate(value: string | null) {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  date.setHours(0, 0, 0, 0);
-  return date;
-}
-
-function formatDateKey(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? parseDateKey(value) : null;
 }
 
 function getActivity(value: string | null) {
@@ -64,7 +54,7 @@ export async function GET(req: Request) {
 
     const counts = groupedBookings.reduce<Record<string, number>>(
       (totals, entry) => {
-        const key = formatDateKey(entry.bookingDate);
+        const key = storedDateKey(entry.bookingDate);
         totals[key] = (totals[key] || 0) + entry._count.id;
         return totals;
       },
