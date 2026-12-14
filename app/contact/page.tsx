@@ -282,21 +282,21 @@ export default function ContactPage() {
 
               <g fontFamily="ui-monospace, SFMono-Regular, monospace" fontSize="10" fill="#94A3B8" letterSpacing="1">
                 <text x="200" y="180">SAMATA SCHOOL</text>
-                <text x="200" y="194" fontSize="8" fill="#6f7d90">school · 200m</text>
+                <text x="200" y="194" fontSize="8" fill="#8190A3">school · 200m</text>
                 <text x="980" y="280">DURBAR SQUARE</text>
-                <text x="980" y="294" fontSize="8" fill="#6f7d90">heritage · 1.4km</text>
+                <text x="980" y="294" fontSize="8" fill="#8190A3">heritage · 1.4km</text>
                 <text x="180" y="540">BHAKTAPUR HOSP.</text>
-                <text x="180" y="554" fontSize="8" fill="#6f7d90">hospital · 900m</text>
+                <text x="180" y="554" fontSize="8" fill="#8190A3">hospital · 900m</text>
                 <text x="980" y="540">SURYAVINAYAK</text>
-                <text x="980" y="554" fontSize="8" fill="#6f7d90">park · 2.1km</text>
-                <text x="40" y="40" fontSize="9" fill="#6f7d90" letterSpacing="2">BHAKTAPUR · 44800</text>
-                <text x="1180" y="40" fontSize="9" fill="#6f7d90" letterSpacing="2" textAnchor="end">SECTOR 04</text>
+                <text x="980" y="554" fontSize="8" fill="#8190A3">park · 2.1km</text>
+                <text x="40" y="40" fontSize="9" fill="#8190A3" letterSpacing="2">BHAKTAPUR · 44800</text>
+                <text x="1180" y="40" fontSize="9" fill="#8190A3" letterSpacing="2" textAnchor="end">SECTOR 04</text>
               </g>
 
               <g transform="translate(1240 90)" fontFamily="ui-monospace, SFMono-Regular, monospace" fontSize="10" fill="#94A3B8">
                 <circle r="22" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="0.8" />
                 <path d="M 0 -16 L 4 0 L 0 -4 L -4 0 Z" fill="#B8FF3B" />
-                <path d="M 0 16 L 4 0 L 0 4 L -4 0 Z" fill="#6f7d90" />
+                <path d="M 0 16 L 4 0 L 0 4 L -4 0 Z" fill="#8190A3" />
                 <text x="0" y="-28" textAnchor="middle" fontSize="9" letterSpacing="1.5">N</text>
               </g>
 

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Geist, JetBrains_Mono } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
 import AmbientBackdrop from "@/components/layout/ambient-backdrop";
@@ -34,6 +35,15 @@ export const viewport: Viewport = {
   themeColor: "#0B0F14",
 };
 
+// Self-hosted by next/font: no request to Google at runtime, no layout shift.
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
+
 function NavbarFallback() {
   return (
     <div className="container pt-3 md:pt-4">
@@ -48,15 +58,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html lang="en" className={`${geist.variable} ${jetbrainsMono.variable}`}>
       <body className="bg-[#0B0F14] text-white antialiased">
         <WebVitals />
         <NavigationProgressProvider>

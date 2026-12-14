@@ -662,7 +662,7 @@ export default function AdminSlotsPage() {
 
             <div className="mt-6 flex items-center justify-between gap-4 border-t border-white/10 pt-5">
               <div>
-                <span className="block text-[10px] uppercase tracking-[0.14em] text-[#6F7D90]">Total</span>
+                <span className="block text-[10px] uppercase tracking-[0.14em] text-[#8190A3]">Total</span>
                 <strong className="mt-1 block text-xl text-white">NPR {hourlyRate.toLocaleString()}</strong>
               </div>
               <button

@@ -106,7 +106,7 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col gap-3 border-t border-white/8 pt-5 text-sm text-[#6F7D90] md:mt-12 md:flex-row md:items-center md:justify-between">
+        <div className="mt-10 flex flex-col gap-3 border-t border-white/8 pt-5 text-sm text-[#8190A3] md:mt-12 md:flex-row md:items-center md:justify-between">
           <p>© 2026 Strike Yard. All rights reserved.</p>
         </div>
       </div>

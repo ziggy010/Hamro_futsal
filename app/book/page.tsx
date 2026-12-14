@@ -10,6 +10,13 @@ import StatePanel from "@/components/ui/state-panel";
 import { getHourlyRate, type ActivityType } from "@/lib/pricing";
 import { venueDateKey, venueDateTime } from "@/lib/venue-time";
 
+// Times are grouped so the board reads as three short rows, not 16 cards.
+const SLOT_PERIODS = [
+  { label: "Morning", from: 6, to: 12 },
+  { label: "Afternoon", from: 12, to: 17 },
+  { label: "Evening", from: 17, to: 22 },
+] as const;
+
 type Slot = {
   time24: string;
   price: number;
@@ -286,7 +293,7 @@ export default function BookingPage() {
                         onClick={() => { setCourtNumber(court); setSelectedSlots([]); }}
                         className={`rounded-[18px] border px-4 py-4 text-left transition-all duration-200 ${courtNumber === court ? "border-[#B8FF3B] bg-[#B8FF3B]/10 text-white shadow-[0_12px_30px_rgba(184,255,59,0.08)]" : "border-white/10 bg-white/[0.025] text-[#94A3B8] hover:border-white/20 hover:text-white"}`}
                       >
-                        <span className="block text-[11px] uppercase tracking-[0.14em] text-[#6F7D90]">Pickleball</span>
+                        <span className="block text-[11px] uppercase tracking-[0.14em] text-[#8190A3]">Pickleball</span>
                         <span className="mt-1 block text-lg font-semibold">Court {court}</span>
                       </button>
                     ))}
@@ -395,27 +402,51 @@ export default function BookingPage() {
                       />
                     </div>
                   ) : (
-                    <div className="slot-grid">
-                      {slots.map((slot) => {
-                        const isSelected = selectedSlots.includes(slot.time24);
-                        const isUnavailable = slot.status !== "available";
+                    <div className="slot-periods">
+                      {SLOT_PERIODS.map((period) => {
+                        const periodSlots = slots.filter((slot) => {
+                          const hour = Number.parseInt(slot.time24, 10);
+                          return hour >= period.from && hour < period.to;
+                        });
+                        if (periodSlots.length === 0) return null;
+                        const openCount = periodSlots.filter((slot) => slot.status === "available").length;
 
                         return (
-                          <button
-                            key={slot.time24}
-                            type="button"
-                            className="slot"
-                            aria-label={`${to12HourRange(slot.time24)}, ${isUnavailable ? "booked" : isSelected ? "selected" : "available"}`}
-                            data-selected={isSelected ? "true" : undefined}
-                            data-booked={isUnavailable ? "true" : undefined}
-                            disabled={isUnavailable}
-                            onClick={() => toggleSlot(slot)}
-                          >
-                            <span className="slot-time">{to12HourStart(slot.time24)}</span>
-                            <span className="slot-status">
-                              {isUnavailable ? "Booked" : isSelected ? "Selected" : "Available"}
-                            </span>
-                          </button>
+                          <section key={period.label} className="slot-period" aria-label={`${period.label} times`}>
+                            <div className="slot-period-head">
+                              <h3 className="slot-period-title">{period.label}</h3>
+                              <span className="slot-period-count">
+                                {openCount === 0 ? "Full" : `${openCount} open`}
+                              </span>
+                            </div>
+                            <div className="slot-grid">
+                              {periodSlots.map((slot) => {
+                                const isSelected = selectedSlots.includes(slot.time24);
+                                const isUnavailable = slot.status !== "available";
+
+                                return (
+                                  <button
+                                    key={slot.time24}
+                                    type="button"
+                                    className="slot"
+                                    aria-label={`${to12HourRange(slot.time24)}, ${isUnavailable ? "booked" : isSelected ? "selected" : "available"}`}
+                                    aria-pressed={isUnavailable ? undefined : isSelected}
+                                    data-selected={isSelected ? "true" : undefined}
+                                    data-booked={isUnavailable ? "true" : undefined}
+                                    disabled={isUnavailable}
+                                    onClick={() => toggleSlot(slot)}
+                                  >
+                                    <span className="slot-time">{to12HourStart(slot.time24)}</span>
+                                    {isUnavailable ? (
+                                      <span className="slot-status">Booked</span>
+                                    ) : isSelected ? (
+                                      <span className="slot-status">Selected</span>
+                                    ) : null}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </section>
                         );
                       })}
                     </div>
