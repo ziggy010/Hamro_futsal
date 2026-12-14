@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { signIn } from "next-auth/react";
+import { getSession, signIn } from "next-auth/react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import FadeIn from "@/components/ui/fade-in";
 import { getErrorMessage } from "@/lib/utils/error-message";
@@ -46,16 +46,10 @@ function LoginPageContent() {
         return;
       }
 
-      const fallbackUrl =
-        callbackUrl ||
-        (normalizedEmail === process.env.NEXT_PUBLIC_ADMIN_EMAIL?.toLowerCase()
-          ? "/admin"
-          : "/");
-
       const res = await signIn("credentials", {
         email: normalizedEmail,
         password,
-        callbackUrl: fallbackUrl,
+        callbackUrl: callbackUrl || "/",
         redirect: false,
       });
 
@@ -64,7 +58,9 @@ function LoginPageContent() {
         return;
       }
 
-      router.replace(res.url || fallbackUrl);
+      const session = await getSession();
+      const isAdmin = (session?.user as { role?: string } | undefined)?.role === "admin";
+      router.replace(callbackUrl || (isAdmin ? "/admin" : "/"));
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Something went wrong."));
     } finally {
