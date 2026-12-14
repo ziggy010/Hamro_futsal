@@ -13,6 +13,10 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "src/generated/**",
+    // Vendored agent skills, not app code.
+    "skills/**",
+    ".agents/**",
+    ".claude/**",
   ]),
 ]);
 
