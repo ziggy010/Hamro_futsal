@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CircleDollarSign, CreditCard, ReceiptText, Wallet } from "lucide-react";
+import { CircleDollarSign, CreditCard, ReceiptText, Wallet } from "lucide-react";
 import FadeIn from "@/components/ui/fade-in";
 import StatePanel from "@/components/ui/state-panel";
 import { getErrorMessage } from "@/lib/utils/error-message";
@@ -49,13 +49,6 @@ function MetaLabel({ children }: { children: React.ReactNode }) {
     </span>
   );
 }
-
-const quickLinks = [
-  { label: "Dashboard", href: "/admin" },
-  { label: "Bookings", href: "/admin/bookings" },
-  { label: "Customers", href: "/admin/customers" },
-  { label: "Slots", href: "/admin/slots" },
-];
 
 export default function AdminSalesPage() {
   const [data, setData] = useState<SalesResponse | null>(null);
@@ -206,11 +199,8 @@ export default function AdminSalesPage() {
               </div>
             </FadeIn>
 
-            {/* Revenue mix + Quick links */}
-            <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr] items-start">
-
-              {/* Revenue mix */}
-              <FadeIn delay={0.12}>
+            {/* Revenue mix */}
+            <FadeIn delay={0.12}>
                 <div style={{ border: "1px solid var(--line)", borderRadius: "20px", background: "var(--bg-soft)", overflow: "hidden" }}>
                   <div style={{ padding: "1.375rem 1.75rem", borderBottom: "1px solid var(--line)" }}>
                     <span className="eyebrow">Revenue mix</span>
@@ -251,40 +241,7 @@ export default function AdminSalesPage() {
                     ))}
                   </div>
                 </div>
-              </FadeIn>
-
-              {/* Quick links */}
-              <FadeIn delay={0.14}>
-                <div style={{ border: "1px solid var(--line)", borderRadius: "20px", background: "var(--bg-soft)", overflow: "hidden" }}>
-                  <div style={{ padding: "1.375rem 1.75rem", borderBottom: "1px solid var(--line)" }}>
-                    <span className="eyebrow">Navigation</span>
-                    <p style={{ fontSize: "18px", fontWeight: 600, color: "var(--fg)", letterSpacing: "-0.03em", marginTop: "0.375rem" }}>
-                      Move between admin tools
-                    </p>
-                  </div>
-                  <div style={{ padding: "0 1.75rem" }}>
-                    {quickLinks.map((link, i) => (
-                      <Link
-                        key={link.href}
-                        href={link.href}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: "0.75rem",
-                          padding: "1rem 0",
-                          borderTop: i > 0 ? "1px solid var(--line)" : undefined,
-                          textDecoration: "none",
-                        }}
-                      >
-                        <span style={{ fontSize: "14px", fontWeight: 500, color: "var(--fg)" }}>{link.label}</span>
-                        <ArrowRight size={14} style={{ color: "var(--fg-dim)", flexShrink: 0 }} />
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              </FadeIn>
-            </div>
+            </FadeIn>
 
             {/* Booking ledger */}
             <FadeIn delay={0.18}>

@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, RefreshCw } from "lucide-react";
 import FadeIn from "@/components/ui/fade-in";
 import StatePanel from "@/components/ui/state-panel";
 import { getErrorMessage } from "@/lib/utils/error-message";
@@ -80,35 +79,10 @@ function StatusBadge({ color, children }: { color: string; children: React.React
   );
 }
 
-function MetaLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <span
-      style={{
-        fontFamily: "var(--f-mono)",
-        fontSize: "10px",
-        letterSpacing: "0.12em",
-        textTransform: "uppercase" as const,
-        color: "var(--fg-dim)",
-        display: "block",
-      }}
-    >
-      {children}
-    </span>
-  );
-}
-
-const quickLinks = [
-  { title: "Bookings", description: "Manage confirmations and customer details.", href: "/admin/bookings" },
-  { title: "Customers", description: "See booking frequency and lifetime spend.", href: "/admin/customers" },
-  { title: "Slots", description: "Block time, reopen slots, review the schedule.", href: "/admin/slots" },
-  { title: "Sales", description: "Collected revenue, pending payments, daily totals.", href: "/admin/sales" },
-];
-
 export default function AdminDashboard() {
   const [bookings, setBookings] = useState<BookingApi[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
 
   const fetchDashboardData = async () => {
     try {
@@ -121,7 +95,6 @@ export default function AdminDashboard() {
       setError(getErrorMessage(fetchError, "Failed to load dashboard data"));
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   };
 
@@ -248,7 +221,7 @@ export default function AdminDashboard() {
               actions={
                 <button
                   className="btn btn-ghost btn-sm"
-                  onClick={() => { setRefreshing(true); fetchDashboardData(); }}
+                  onClick={() => fetchDashboardData()}
                 >
                   Try again
                 </button>
@@ -260,87 +233,7 @@ export default function AdminDashboard() {
         {/* ── MAIN GRID ───────────────────────────────────────────────── */}
         <div style={{ marginTop: "2rem", display: "flex", flexDirection: "column", gap: "1.5rem" }}>
 
-          {/* Row 1: Actions */}
-          <div>
-
-            {/* Actions panel */}
-            <FadeIn delay={0.08}>
-              <div style={{ border: "1px solid var(--line)", borderRadius: "20px", background: "var(--bg-soft)", overflow: "hidden" }}>
-                <div
-                  style={{
-                    padding: "1.375rem 1.75rem",
-                    borderBottom: "1px solid var(--line)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "1rem",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <div>
-                    <span className="eyebrow">Actions</span>
-                    <p style={{ fontSize: "18px", fontWeight: 600, color: "var(--fg)", letterSpacing: "-0.03em", marginTop: "0.375rem" }}>
-                      Today&apos;s admin controls
-                    </p>
-                  </div>
-                  <button
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => { setRefreshing(true); fetchDashboardData(); }}
-                  >
-                    <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
-                    Refresh
-                  </button>
-                </div>
-
-                {/* Follow-up focus */}
-                <div style={{ padding: "1.25rem 1.75rem", borderBottom: "1px solid var(--line)" }}>
-                  <MetaLabel>Manual follow-up focus</MetaLabel>
-                  <div style={{ marginTop: "0.875rem", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <span style={{ fontSize: "13px", color: "var(--fg-3)" }}>Pending payments</span>
-                      <span style={{ fontFamily: "var(--f-mono)", fontSize: "13px", color: pendingPaymentsCount > 0 ? "#F4D35E" : "var(--fg-dim)" }}>
-                        {pendingPaymentsCount}
-                      </span>
-                    </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <span style={{ fontSize: "13px", color: "var(--fg-3)" }}>Collected today</span>
-                      <span style={{ fontFamily: "var(--f-mono)", fontSize: "13px", color: "var(--fg)" }}>
-                        NPR {todaysCollected.toLocaleString()}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Quick links */}
-                <div style={{ padding: "0 1.75rem" }}>
-                  {quickLinks.map((link, i) => (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: "1rem",
-                        padding: "1rem 0",
-                        borderTop: i > 0 ? "1px solid var(--line)" : undefined,
-                        textDecoration: "none",
-                      }}
-                    >
-                      <div>
-                        <p style={{ fontSize: "14px", fontWeight: 500, color: "var(--fg)" }}>{link.title}</p>
-                        <p style={{ fontSize: "12px", color: "var(--fg-dim)", marginTop: 2 }}>{link.description}</p>
-                      </div>
-                      <ArrowRight size={14} style={{ color: "var(--fg-dim)", flexShrink: 0 }} />
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            </FadeIn>
-
-          </div>
-
-          {/* Row 2: Recent bookings + Daily signals */}
+          {/* Recent bookings + Daily signals */}
           <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr] items-start">
 
             {/* Recent bookings */}
