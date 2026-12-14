@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { format } from "date-fns";
-import { CheckCircle2, ArrowRight, CalendarDays } from "lucide-react";
+import { CheckCircle2, ArrowRight, CalendarDays, MessageCircle, Navigation } from "lucide-react";
 import { redirect } from "next/navigation";
 import { prisma } from "../../../src/lib/prisma";
 import FadeIn from "@/components/ui/fade-in";
+import { CONTACT_MAPS_URL } from "@/lib/contact";
+import { parseDateKey, storedDateKey } from "@/lib/venue-time";
 
 type RawSearchParams = Promise<{
   [key: string]: string | string[] | undefined;
@@ -24,6 +26,11 @@ function hourTo12(hour: number) {
   const suffix = hour >= 12 ? "PM" : "AM";
   const normalized = hour % 12 === 0 ? 12 : hour % 12;
   return `${normalized}:00 ${suffix}`;
+}
+
+function shortHour(hour: number) {
+  const suffix = hour >= 12 ? "PM" : "AM";
+  return `${hour % 12 === 0 ? 12 : hour % 12} ${suffix}`;
 }
 
 function RowLabel({ children }: { children: React.ReactNode }) {
@@ -75,6 +82,26 @@ export default async function BookingSuccessPage({
   );
   const activity = slots[0]?.activity || "FUTSAL";
   const courtNumber = slots[0]?.courtNumber || 1;
+
+  // e.g. "Futsal at Strike Yard, Tue 15 Dec, 7 PM – 9 PM"
+  const venueDay = parseDateKey(storedDateKey(booking.bookingDate)) ?? parsedDate;
+  const shareDay = venueDay.toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+  const firstSlot = booking.slots[0];
+  const lastSlot = booking.slots[booking.slots.length - 1];
+  const shareTime = firstSlot
+    ? `${shortHour(firstSlot.startHour)} – ${shortHour(lastSlot.endHour)}`
+    : "";
+  const shareWhat = activity === "PICKLEBALL" ? `Pickleball (Court ${courtNumber})` : "Futsal";
+  const shareText = [
+    `${shareWhat} at Strike Yard, ${shareDay}${shareTime ? `, ${shareTime}` : ""}`,
+    `Directions: ${CONTACT_MAPS_URL}`,
+  ].join("\n");
+  const whatsappShareHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
 
   function statusLabel(status: string) {
     if (status === "PRIVATE_CONFIRMED") return "Confirmed";
@@ -309,8 +336,18 @@ export default async function BookingSuccessPage({
               </div>
 
               {/* Actions */}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", marginBottom: "0.75rem" }}>
+                <a href={whatsappShareHref} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-lg">
+                  <MessageCircle size={15} />
+                  Share with your team
+                </a>
+                <a href={CONTACT_MAPS_URL} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-lg">
+                  <Navigation size={15} />
+                  Get directions
+                </a>
+              </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
-                <Link href={activity === "PICKLEBALL" ? "/book/pickleball" : "/book"} className="btn btn-primary btn-lg">
+                <Link href={activity === "PICKLEBALL" ? "/book/pickleball" : "/book"} className="btn btn-ghost btn-lg">
                   Book another slot
                   <span className="btn-icon-wrap"><ArrowRight size={13} /></span>
                 </Link>

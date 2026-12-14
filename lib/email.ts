@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { CONTACT_MAPS_URL } from "./contact";
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -37,5 +38,5 @@ export function bookingEmail(booking: {
   const activity = booking.slots[0]?.activity === "PICKLEBALL"
     ? `Pickleball · Court ${booking.slots[0].courtNumber}` : "Futsal";
   const hours = booking.slots.map((slot) => `${slot.startHour}:00–${slot.endHour}:00`).join(", ");
-  return `<h1>Your slot is booked</h1><p>${escapeHtml(activity)} on ${escapeHtml(format(booking.bookingDate, "EEEE, MMMM d, yyyy"))} at ${escapeHtml(hours)}.</p><p>Booking ID: ${escapeHtml(booking.id)}<br>Total: NPR ${booking.totalPrice.toLocaleString()} (pay at venue)</p><p>Strike Yard, Bhaktapur. <a href="https://maps.app.goo.gl/56bzcsrhmnG6V39f6">Directions</a></p><p>Manage your booking from your account. Cancellation is available more than 5 hours before the game.</p>`;
+  return `<h1>Your slot is booked</h1><p>${escapeHtml(activity)} on ${escapeHtml(format(booking.bookingDate, "EEEE, MMMM d, yyyy"))} at ${escapeHtml(hours)}.</p><p>Booking ID: ${escapeHtml(booking.id)}<br>Total: NPR ${booking.totalPrice.toLocaleString()} (pay at venue)</p><p>Strike Yard, Bhaktapur. <a href="${CONTACT_MAPS_URL}">Directions</a></p><p>Manage your booking from your account. Cancellation is available more than 5 hours before the game.</p>`;
 }

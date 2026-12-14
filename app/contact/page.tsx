@@ -5,6 +5,7 @@ import FadeIn from "@/components/ui/fade-in";
 import {
   CONTACT_EMAIL,
   CONTACT_EMAIL_HREF,
+  CONTACT_MAPS_URL,
   CONTACT_PHONE,
   CONTACT_PHONE_HREF,
   CONTACT_WHATSAPP_HREF,
@@ -167,7 +168,7 @@ export default function ContactPage() {
 
               <div style={{ marginTop: "2rem" }}>
                 <a
-                  href="https://maps.app.goo.gl/56bzcsrhmnG6V39f6"
+                  href={CONTACT_MAPS_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -360,7 +361,7 @@ export default function ContactPage() {
                 <span>ELEV 1,401 m</span>
               </div>
               <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-                <a href="https://maps.app.goo.gl/56bzcsrhmnG6V39f6" target="_blank" rel="noreferrer">
+                <a href={CONTACT_MAPS_URL} target="_blank" rel="noreferrer">
                   <button className="btn btn-ghost">Open in Maps</button>
                 </a>
                 <a href={CONTACT_PHONE_HREF}>
