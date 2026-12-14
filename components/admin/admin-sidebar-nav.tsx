@@ -50,10 +50,13 @@ export default function AdminSidebarNav({ mobile = false }: Props) {
   const pathname = usePathname();
   const shouldReduceMotion = useReducedMotion();
 
+  if (mobile && !pathname.startsWith("/admin")) return null;
+
   if (mobile) {
     return (
       <nav
         aria-label="Admin navigation"
+        data-admin-bottom-nav
         className="fixed inset-x-0 bottom-0 z-[70] border-t border-white/10 bg-[rgba(7,11,15,0.96)] shadow-[0_-18px_50px_rgba(0,0,0,0.34)] backdrop-blur-2xl xl:hidden"
         style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
       >

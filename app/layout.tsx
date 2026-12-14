@@ -5,6 +5,7 @@ import AmbientBackdrop from "@/components/layout/ambient-backdrop";
 import Navbar from "@/components/layout/navbar";
 import Footer from "@/components/layout/footer";
 import MobileBottomNav from "@/components/layout/mobile-bottom-nav";
+import AdminSidebarNav from "@/components/admin/admin-sidebar-nav";
 import { NavigationProgressProvider } from "@/components/layout/navigation-progress";
 import Providers from "./providers";
 import WebVitals from "@/components/layout/web-vitals";
@@ -71,6 +72,7 @@ export default function RootLayout({
               <Footer />
               <Suspense fallback={null}>
                 <MobileBottomNav />
+                <AdminSidebarNav mobile />
               </Suspense>
             </div>
           </Providers>

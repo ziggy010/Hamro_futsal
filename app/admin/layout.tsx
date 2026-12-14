@@ -13,7 +13,6 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       <div className="xl:min-w-0">
         {children}
       </div>
-      <AdminSidebarNav mobile />
     </div>
   );
 }

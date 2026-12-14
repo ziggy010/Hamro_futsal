@@ -220,6 +220,11 @@ textarea {
   will-change: transform, opacity;
 }
 
+body:has([role="dialog"]) [data-admin-bottom-nav] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .glass-shimmer {
   position: relative;
   overflow: hidden;
