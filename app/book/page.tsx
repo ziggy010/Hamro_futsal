@@ -274,7 +274,7 @@ export default function BookingPage() {
                   <div className="mb-4 flex items-start justify-between gap-4">
                     <div>
                       <span className="eyebrow">Choose a court</span>
-                      <p className="mt-2 text-sm leading-6 text-[#94A3B8]">Both courts have the same hours and NPR 800 hourly rate.</p>
+                      <p className="mt-2 text-sm leading-6 text-[#94A3B8]">Both courts have the same hours.</p>
                     </div>
                     <Trophy size={18} className="mt-1 shrink-0 text-[#B8FF3B]" />
                   </div>
@@ -336,17 +336,6 @@ export default function BookingPage() {
                   <h2 style={{ fontFamily: "var(--f-sans)", fontWeight: 600, fontSize: 22, letterSpacing: "-0.025em", color: "var(--fg)", margin: 0 }}>
                     Available times
                   </h2>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <span className="chip">
-                      <span className="dot" style={{ background: "#22c55e" }} />Available
-                    </span>
-                    <span className="chip chip--accent">
-                      <span className="dot" style={{ background: "var(--accent)" }} />Selected
-                    </span>
-                    <span className="chip chip--danger">
-                      <span className="dot" style={{ background: "var(--danger)" }} />Booked
-                    </span>
-                  </div>
                 </div>
 
                 {slotsError && (
@@ -443,9 +432,6 @@ export default function BookingPage() {
                 <span className="eyebrow" style={{ display: "inline-flex", marginBottom: 8 }}>
                   Booking summary
                 </span>
-                <p style={{ fontSize: 13.5, lineHeight: 1.6, color: "var(--fg-3)", margin: 0, marginTop: 8 }}>
-                  Review your date, slots, and total before continuing.
-                </p>
               </div>
 
               <div className="summary-body">
@@ -462,7 +448,7 @@ export default function BookingPage() {
                 <div className="summary-row">
                   <span className="summary-row-label">Format</span>
                   <span className="summary-row-value">
-                    {isPickleball ? `Pickleball · Court ${courtNumber}` : "Futsal"} · Pay at venue
+                    {isPickleball ? `Pickleball · Court ${courtNumber}` : "Futsal"}
                   </span>
                 </div>
 

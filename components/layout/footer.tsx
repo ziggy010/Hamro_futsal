@@ -103,24 +103,11 @@ export default function Footer() {
               <a className="block transition hover:text-white" href={CONTACT_EMAIL_HREF}>{CONTACT_EMAIL}</a>
               <a className="block transition hover:text-white" href={CONTACT_WHATSAPP_HREF} target="_blank" rel="noopener noreferrer">WhatsApp us</a>
             </div>
-
-            <div className="mt-6 overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.04] shadow-[0_12px_30px_rgba(0,0,0,0.16)]">
-              <div className="pointer-events-none absolute" />
-              <div className="px-4 py-4">
-                <p className="text-xs uppercase tracking-[0.18em] text-[#B8FF3B]">
-                  Premium booking
-                </p>
-                <p className="mt-3 text-[15px] leading-7 text-[#94A3B8]">
-                  Fast booking, clear availability, and a better matchday feel.
-                </p>
-              </div>
-            </div>
           </div>
         </div>
 
         <div className="mt-10 flex flex-col gap-3 border-t border-white/8 pt-5 text-sm text-[#6F7D90] md:mt-12 md:flex-row md:items-center md:justify-between">
           <p>© 2026 Strike Yard. All rights reserved.</p>
-          <p>Built for premium futsal booking.</p>
         </div>
       </div>
     </footer>

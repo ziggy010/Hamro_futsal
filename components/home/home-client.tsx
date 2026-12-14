@@ -143,7 +143,7 @@ function AerialMonitor({ motionPaused }: { motionPaused: boolean }) {
 
         <div className="hero-aerial-quickbook">
           <div className="hero-aerial-qb-head">
-            <span><b>Futsal</b> · Daily 6 AM – 10 PM</span>
+            <span><b>Futsal</b></span>
             <span className="hero-aerial-qb-peak">NPR 1,200 / HR</span>
           </div>
           <div className="hero-aerial-qb-slots">
@@ -263,27 +263,6 @@ export default function HomeClient() {
         </div>
       </section>
 
-      {/* ── FACTS STRIP ────────────────────────────────────────────── */}
-      <section style={{ paddingTop: "clamp(64px,7vw,100px)", paddingBottom: "clamp(40px,5vw,72px)" }}>
-        <div className="container">
-          <div className="facts">
-            {[
-              { value: "6 AM",   label: "Opens daily" },
-              { value: "10 PM",  label: "Closes · last slot 9 PM" },
-              { value: <>800<span style={{ fontSize: "0.45em", color: "var(--fg-dim)", marginLeft: 6, fontWeight: 500, letterSpacing: 0 }}>NPR</span></>, label: "Pickleball per hour" },
-              { value: "1–2 hr", label: "Booking duration" },
-            ].map((f, i) => (
-              <FadeIn key={i} delay={0.06 * i}>
-                <div className="fact">
-                  <div className="fact-value">{f.value}</div>
-                  <div className="fact-label">{f.label}</div>
-                </div>
-              </FadeIn>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* ── HOW IT WORKS ───────────────────────────────────────────── */}
       <section style={{ paddingBottom: "clamp(64px,7vw,112px)" }}>
         <FadeIn>
@@ -300,9 +279,6 @@ export default function HomeClient() {
                 Three steps.<br />That&rsquo;s the whole flow.
               </h2>
             </div>
-            <Link href="/book" className="btn-text">
-              Start booking <ArrowRight size={14} />
-            </Link>
           </div>
         </FadeIn>
 
@@ -388,13 +364,6 @@ export default function HomeClient() {
                       </div>
                     </FadeIn>
                   ))}
-                </div>
-                <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 32 }}>
-                  <Link href="/book" className="btn btn-primary btn-lg">
-                    Book a slot
-                    <span className="btn-icon-wrap"><ArrowRight size={13} /></span>
-                  </Link>
-                  <Link href="/contact" className="btn btn-ghost btn-lg">Get directions</Link>
                 </div>
               </div>
             </FadeIn>

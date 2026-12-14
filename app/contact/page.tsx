@@ -56,8 +56,8 @@ export default function ContactPage() {
               color: "var(--fg-3)",
             }}
           >
-            Questions about bookings, venue hours, or directions — reach us
-            directly. We&apos;re in Bhaktapur-10, Bhaktapur, open every day.
+            Questions about bookings, venue hours, or directions — call or
+            message us and we&apos;ll help.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/book">
@@ -75,26 +75,6 @@ export default function ContactPage() {
           </div>
         </FadeIn>
 
-        <FadeIn delay={0.12}>
-          <div
-            style={{
-              marginTop: "3rem",
-              paddingTop: "1.5rem",
-              borderTop: "1px solid var(--line)",
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "0 2.5rem",
-              fontSize: "13px",
-              color: "var(--fg-dim)",
-              fontFamily: "var(--f-mono)",
-              letterSpacing: "0.04em",
-            }}
-          >
-            <span>Bhaktapur-10 · Bhaktapur</span>
-            <span>6 AM – 10 PM daily</span>
-            <span>{CONTACT_PHONE}</span>
-          </div>
-        </FadeIn>
       </section>
 
       {/* ── Venue — raw two-col layout, no card wrappers ── */}
@@ -122,7 +102,7 @@ export default function ContactPage() {
                   lineHeight: 1.08,
                 }}
               >
-                Come for the game,<br />stay for the café.
+                Turf, courts,<br />and a café in between.
               </h2>
               <p
                 style={{
@@ -148,9 +128,8 @@ export default function ContactPage() {
                 {[
                   { label: "Location", value: "Bhaktapur-10, Bhaktapur" },
                   { label: "Hours", value: "Open daily, 6 AM to 10 PM" },
-                  { label: "Phone", value: CONTACT_PHONE, href: CONTACT_PHONE_HREF },
+                  { label: "Phone", value: `${CONTACT_PHONE} · call or WhatsApp`, href: CONTACT_PHONE_HREF },
                   { label: "Email", value: CONTACT_EMAIL, href: CONTACT_EMAIL_HREF },
-                  { label: "WhatsApp", value: CONTACT_PHONE, href: CONTACT_WHATSAPP_HREF },
                 ].map(({ label, value, href }) => (
                   <div
                     key={label}
@@ -447,48 +426,6 @@ export default function ContactPage() {
         </div>
       </section>
 
-      {/* ── CTA strip ── */}
-      <section className="container pb-20 md:pb-28">
-        <FadeIn delay={0.08}>
-          <div
-            style={{
-              borderTop: "1px solid var(--line)",
-              paddingTop: "3rem",
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "2rem",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <div>
-              <h2
-                style={{
-                  fontFamily: "var(--f-sans)",
-                  fontWeight: 700,
-                  fontSize: "clamp(2rem,4vw,3.2rem)",
-                  letterSpacing: "-0.05em",
-                  color: "var(--fg)",
-                  lineHeight: 1.04,
-                }}
-              >
-                Ready to play?
-              </h2>
-              <p style={{ marginTop: "0.5rem", fontSize: "15px", color: "var(--fg-3)" }}>
-                Pick your slot and lock in the game.
-              </p>
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
-              <Link href="/book">
-                <button className="btn btn-primary btn-lg">Book now</button>
-              </Link>
-              <a href={CONTACT_PHONE_HREF}>
-                <button className="btn btn-ghost btn-lg">Call instead</button>
-              </a>
-            </div>
-          </div>
-        </FadeIn>
-      </section>
     </main>
   );
 }

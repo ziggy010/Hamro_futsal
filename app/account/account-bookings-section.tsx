@@ -248,12 +248,6 @@ export default function AccountBookingsSection({
             Cancellations are available up until 5 hours before the game starts.
           </p>
         </div>
-        <div>
-          <span style={{ fontFamily: "var(--f-mono)", fontSize: "10px", letterSpacing: "0.14em", textTransform: "uppercase" as const, color: "var(--fg-dim)", display: "block" }}>Active</span>
-          <span style={{ fontFamily: "var(--f-mono)", fontSize: "32px", fontWeight: 600, letterSpacing: "-0.04em", color: "var(--fg)", lineHeight: 1 }}>
-            {activeBookings.length}
-          </span>
-        </div>
       </div>
 
       {/* Error */}

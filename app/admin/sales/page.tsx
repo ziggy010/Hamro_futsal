@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CircleDollarSign, CreditCard, ReceiptText, Wallet } from "lucide-react";
 import FadeIn from "@/components/ui/fade-in";
 import StatePanel from "@/components/ui/state-panel";
 import { getErrorMessage } from "@/lib/utils/error-message";
@@ -43,14 +42,6 @@ function StatusBadge({ color, children }: { color: string; children: React.React
   );
 }
 
-function MetaLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <span style={{ fontFamily: "var(--f-mono)", fontSize: "10px", letterSpacing: "0.12em", textTransform: "uppercase" as const, color: "var(--fg-dim)", display: "block" }}>
-      {children}
-    </span>
-  );
-}
-
 export default function AdminSalesPage() {
   const [data, setData] = useState<SalesResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -74,20 +65,15 @@ export default function AdminSalesPage() {
 
   const bookingCount = data?.bookings.length ?? 0;
   const paidCount = useMemo(() => data?.bookings.filter((b) => b.paymentStatus === "PAID").length ?? 0, [data]);
-  const pendingCount = useMemo(() => data?.bookings.filter((b) => b.paymentStatus === "PENDING").length ?? 0, [data]);
 
   const headerStats = [
     { label: "Booked value", value: `NPR ${(data?.totalRevenue ?? 0).toLocaleString()}` },
     { label: "Collected", value: `NPR ${(data?.collectedRevenue ?? 0).toLocaleString()}` },
     { label: "Pending", value: `NPR ${(data?.pendingRevenue ?? 0).toLocaleString()}` },
-    { label: "Bookings", value: String(bookingCount) },
-  ];
-
-  const revenueCards = [
-    { title: "Collected today", value: `NPR ${(data?.collectedRevenue ?? 0).toLocaleString()}`, meta: `${paidCount} paid booking${paidCount === 1 ? "" : "s"}`, icon: CircleDollarSign },
-    { title: "Pending today", value: `NPR ${(data?.pendingRevenue ?? 0).toLocaleString()}`, meta: `${pendingCount} booking${pendingCount === 1 ? "" : "s"} still unpaid`, icon: CreditCard },
-    { title: "Total booked", value: `NPR ${(data?.totalRevenue ?? 0).toLocaleString()}`, meta: `${bookingCount} booking${bookingCount === 1 ? "" : "s"} today`, icon: ReceiptText },
-    { title: "Collection rate", value: bookingCount > 0 ? `${Math.round((paidCount / bookingCount) * 100)}%` : "—", meta: bookingCount > 0 ? "Bookings marked paid" : "No bookings today", icon: Wallet },
+    {
+      label: "Paid",
+      value: bookingCount > 0 ? `${paidCount} of ${bookingCount}` : "—",
+    },
   ];
 
   return (
@@ -174,75 +160,6 @@ export default function AdminSalesPage() {
           />
         ) : data ? (
           <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-
-            {/* Revenue breakdown cards */}
-            <FadeIn delay={0.08}>
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                {revenueCards.map((item) => (
-                  <div
-                    key={item.title}
-                    style={{ border: "1px solid var(--line)", borderRadius: "16px", background: "var(--bg-soft)", padding: "1.25rem" }}
-                  >
-                    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "0.75rem" }}>
-                      <div>
-                        <MetaLabel>{item.title}</MetaLabel>
-                        <p style={{ fontFamily: "var(--f-mono)", fontSize: "clamp(20px,2vw,26px)", fontWeight: 600, letterSpacing: "-0.04em", color: "var(--fg)", marginTop: "0.5rem", fontVariantNumeric: "tabular-nums" }}>
-                          {item.value}
-                        </p>
-                        <p style={{ fontSize: "12px", color: "var(--fg-dim)", marginTop: "0.375rem" }}>{item.meta}</p>
-                      </div>
-                      <div style={{ width: 36, height: 36, borderRadius: "10px", border: "1px solid var(--line)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--fg-dim)", flexShrink: 0 }}>
-                        <item.icon size={16} />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </FadeIn>
-
-            {/* Revenue mix */}
-            <FadeIn delay={0.12}>
-                <div style={{ border: "1px solid var(--line)", borderRadius: "20px", background: "var(--bg-soft)", overflow: "hidden" }}>
-                  <div style={{ padding: "1.375rem 1.75rem", borderBottom: "1px solid var(--line)" }}>
-                    <span className="eyebrow">Revenue mix</span>
-                    <p style={{ fontSize: "18px", fontWeight: 600, color: "var(--fg)", letterSpacing: "-0.03em", marginTop: "0.375rem" }}>
-                      Where today&apos;s revenue came from
-                    </p>
-                  </div>
-                  <div style={{ padding: "0 1.75rem" }}>
-                    {[
-                      { label: "Total booked", value: `NPR ${data.totalRevenue.toLocaleString()}`, note: "The full value of today's active reservations" },
-                      { label: "Collected", value: `NPR ${data.collectedRevenue.toLocaleString()}`, note: `${paidCount} booking${paidCount === 1 ? "" : "s"} marked as paid` },
-                      {
-                        label: "Collection health",
-                        value: bookingCount > 0 ? `${Math.round((paidCount / bookingCount) * 100)}% paid` : "No bookings",
-                        note: pendingCount > 0 ? `${pendingCount} unpaid booking${pendingCount > 1 ? "s" : ""} to follow up before the day closes` : "All tracked bookings are already marked paid",
-                      },
-                    ].map((item, i) => (
-                      <div
-                        key={item.label}
-                        style={{
-                          borderTop: i > 0 ? "1px solid var(--line)" : undefined,
-                          padding: "1.125rem 0",
-                          display: "flex",
-                          alignItems: "flex-start",
-                          justifyContent: "space-between",
-                          gap: "1rem",
-                          flexWrap: "wrap",
-                        }}
-                      >
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <MetaLabel>{item.label}</MetaLabel>
-                          <p style={{ fontSize: "12px", color: "var(--fg-dim)", marginTop: "0.375rem", lineHeight: 1.55 }}>{item.note}</p>
-                        </div>
-                        <span style={{ fontFamily: "var(--f-mono)", fontSize: "15px", fontWeight: 600, color: "var(--fg)", letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>
-                          {item.value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-            </FadeIn>
 
             {/* Booking ledger */}
             <FadeIn delay={0.18}>

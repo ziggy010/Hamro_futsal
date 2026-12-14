@@ -221,8 +221,8 @@ export default function AdminDashboard() {
         {/* ── MAIN GRID ───────────────────────────────────────────────── */}
         <div style={{ marginTop: "2rem", display: "flex", flexDirection: "column", gap: "1.5rem" }}>
 
-          {/* Recent bookings + Daily signals */}
-          <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr] items-start">
+          {/* Recent bookings */}
+          <div className="grid gap-6 items-start">
 
             {/* Recent bookings */}
             <FadeIn delay={0.12}>
@@ -243,7 +243,7 @@ export default function AdminDashboard() {
                     </p>
                   </div>
                   <Link href="/admin/bookings" className="btn-text" style={{ fontSize: "13px" }}>
-                    View all
+                    View all{bookings.length > 0 ? ` ${bookings.length}` : ""}
                   </Link>
                 </div>
 
@@ -292,59 +292,6 @@ export default function AdminDashboard() {
                       </div>
                     ))
                   )}
-                </div>
-              </div>
-            </FadeIn>
-
-            {/* Daily signals */}
-            <FadeIn delay={0.14}>
-              <div style={{ border: "1px solid var(--line)", borderRadius: "20px", background: "var(--bg-soft)", overflow: "hidden" }}>
-                <div style={{ padding: "1.375rem 1.75rem", borderBottom: "1px solid var(--line)" }}>
-                  <span className="eyebrow">Snapshot</span>
-                  <p style={{ fontSize: "18px", fontWeight: 600, color: "var(--fg)", letterSpacing: "-0.03em", marginTop: "0.375rem" }}>
-                    Daily operating signals
-                  </p>
-                </div>
-                <div style={{ padding: "0 1.75rem" }}>
-                  {[
-                    { label: "Total bookings in system", value: bookings.length },
-                    { label: "Today's active bookings", value: activeTodaysBookings.length },
-                    {
-                      label: "Pending payments today",
-                      value: pendingPaymentsCount,
-                    },
-                    {
-                      label: "Paid bookings today",
-                      value: activeTodaysBookings.filter((b) => b.paymentStatus === "PAID").length,
-                    },
-                  ].map((item, i) => (
-                    <div
-                      key={item.label}
-                      style={{
-                        borderTop: i > 0 ? "1px solid var(--line)" : undefined,
-                        padding: "1rem 0",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: "1rem",
-                      }}
-                    >
-                      <span style={{ fontSize: "13px", color: "var(--fg-3)", flex: 1, lineHeight: 1.45 }}>{item.label}</span>
-                      <span
-                        style={{
-                          fontFamily: "var(--f-mono)",
-                          fontSize: "20px",
-                          fontWeight: 600,
-                          letterSpacing: "-0.03em",
-                          color: "var(--fg)",
-                          fontVariantNumeric: "tabular-nums",
-                          flexShrink: 0,
-                        }}
-                      >
-                        {item.value}
-                      </span>
-                    </div>
-                  ))}
                 </div>
               </div>
             </FadeIn>
