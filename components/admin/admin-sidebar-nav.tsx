@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   CalendarClock,
   LayoutDashboard,
@@ -47,40 +48,40 @@ type Props = { mobile?: boolean };
 
 export default function AdminSidebarNav({ mobile = false }: Props) {
   const pathname = usePathname();
+  const shouldReduceMotion = useReducedMotion();
 
   if (mobile) {
     return (
-      <div className="no-scrollbar overflow-x-auto">
-        <div style={{ display: "flex", gap: "0.5rem", padding: "0.625rem 1rem", minWidth: "max-content" }}>
+      <nav
+        aria-label="Admin navigation"
+        className="fixed inset-x-0 bottom-0 z-[70] border-t border-white/10 bg-[rgba(7,11,15,0.96)] shadow-[0_-18px_50px_rgba(0,0,0,0.34)] backdrop-blur-2xl xl:hidden"
+        style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+      >
+        <div className="mx-auto grid max-w-lg grid-cols-5 gap-1 px-2 pt-2">
           {adminLinks.map((link) => {
             const active = pathname === link.href;
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "0.4rem",
-                  padding: "0.375rem 0.875rem",
-                  borderRadius: "999px",
-                  border: `1px solid ${active ? "var(--accent)" : "var(--line)"}`,
-                  background: active ? "rgba(184,255,59,0.07)" : "transparent",
-                  color: active ? "var(--accent)" : "var(--fg-3)",
-                  fontSize: "13px",
-                  fontWeight: active ? 500 : 400,
-                  textDecoration: "none",
-                  whiteSpace: "nowrap",
-                  transition: "color .15s, background .15s, border-color .15s",
-                }}
+                aria-current={active ? "page" : undefined}
+                className="min-w-0 rounded-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               >
-                <link.icon size={13} />
-                {link.title}
+                <motion.span
+                  whileTap={shouldReduceMotion ? undefined : { scale: 0.92 }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  className={`relative flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-[18px] border px-1 ${active ? "border-[#B8FF3B]/20 bg-[#B8FF3B]/[0.09] text-[#B8FF3B]" : "border-transparent text-[#8B99AA]"}`}
+                >
+                  <link.icon size={20} strokeWidth={active ? 2.3 : 1.8} aria-hidden="true" />
+                  <span className="max-w-full truncate text-[10px] leading-none font-medium tracking-[-0.02em]">
+                    {link.title}
+                  </span>
+                </motion.span>
               </Link>
             );
           })}
         </div>
-      </div>
+      </nav>
     );
   }
 

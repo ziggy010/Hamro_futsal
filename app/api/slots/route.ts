@@ -45,7 +45,7 @@ export async function GET(req: Request) {
         booking: {
           include: isAdmin
             ? {
-                user: true,
+                user: { select: { name: true, phone: true } },
               }
             : undefined,
         },

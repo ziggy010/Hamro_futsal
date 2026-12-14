@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { addDays, format } from "date-fns";
 import { useRouter } from "next/navigation";
+import { Phone } from "lucide-react";
 import StatePanel from "@/components/ui/state-panel";
 import { getHourlyRate, type ActivityType } from "@/lib/pricing";
 import { getErrorMessage } from "@/lib/utils/error-message";
@@ -15,7 +16,7 @@ type BookingSlotApi = {
   price: number;
   booking: {
     id: string;
-    user: { name: string };
+    user: { name: string; phone: string | null };
   };
 };
 
@@ -35,6 +36,7 @@ type SlotRow = {
   price: number;
   status: "available" | "booked" | "blocked";
   customer?: string;
+  customerPhone?: string | null;
   bookingId?: string;
   slotBlockId?: string;
 };
@@ -142,6 +144,7 @@ export default function AdminSlotsPage() {
             price: bookingSlot.price,
             status: "booked",
             customer: bookingSlot.booking.user.name,
+            customerPhone: bookingSlot.booking.user.phone,
             bookingId: bookingSlot.booking.id,
           });
         } else if (blockedSlot) {
@@ -299,8 +302,8 @@ export default function AdminSlotsPage() {
   ];
 
   return (
-    <main className="min-h-screen pb-20">
-      <section className="container py-8 md:py-12">
+    <main className="min-h-screen pb-6 md:pb-12">
+      <section className="container py-6 md:py-12">
 
         {/* ── PAGE HEADER ─────────────────────────────────────────────── */}
         <span className="eyebrow">Admin</span>
@@ -317,23 +320,25 @@ export default function AdminSlotsPage() {
         >
           Slots.
         </h1>
-        <p style={{ marginTop: "1rem", fontSize: "16px", lineHeight: 1.7, color: "var(--fg-3)", maxWidth: "52ch" }}>
+        <p className="hidden sm:block" style={{ marginTop: "1rem", fontSize: "16px", lineHeight: 1.7, color: "var(--fg-3)", maxWidth: "52ch" }}>
           Manage futsal and both pickleball courts, create customer bookings, or block unavailable time.
         </p>
 
-        <div className="mt-8 rounded-[20px] border border-white/10 bg-white/[0.025] p-3 sm:p-4">
+        <div className="mt-6 sm:mt-8 sm:rounded-[20px] sm:border sm:border-white/10 sm:bg-white/[0.025] sm:p-4">
           <span className="eyebrow">Activity and court</span>
-          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          <div className="mt-3 grid grid-cols-3 gap-2">
             {[
-              { activity: "FUTSAL" as const, court: 1, label: "Futsal" },
-              { activity: "PICKLEBALL" as const, court: 1, label: "Pickleball · Court 1" },
-              { activity: "PICKLEBALL" as const, court: 2, label: "Pickleball · Court 2" },
+              { activity: "FUTSAL" as const, court: 1, label: "Futsal", mobileLabel: "Futsal" },
+              { activity: "PICKLEBALL" as const, court: 1, label: "Pickleball · Court 1", mobileLabel: "Pickleball 1" },
+              { activity: "PICKLEBALL" as const, court: 2, label: "Pickleball · Court 2", mobileLabel: "Pickleball 2" },
             ].map((option) => {
               const active = activity === option.activity && courtNumber === option.court;
               return (
                 <button
                   key={`${option.activity}-${option.court}`}
                   type="button"
+                  aria-label={option.label}
+                  aria-pressed={active}
                   onClick={() => {
                     setBookingCounts({});
                     setActivity(option.activity);
@@ -341,9 +346,10 @@ export default function AdminSlotsPage() {
                     setActionMessage("");
                     setActionError("");
                   }}
-                  className={`rounded-[16px] border px-4 py-3 text-left text-sm font-medium transition ${active ? "border-[#B8FF3B] bg-[#B8FF3B]/10 text-[#B8FF3B]" : "border-white/10 bg-white/[0.025] text-[#94A3B8] hover:border-white/20 hover:text-white"}`}
+                  className={`min-h-12 min-w-0 rounded-[14px] border px-1 py-2 text-center text-xs font-medium transition sm:rounded-[16px] sm:px-4 sm:py-3 sm:text-left sm:text-sm ${active ? "border-[#B8FF3B] bg-[#B8FF3B]/10 text-[#B8FF3B]" : "border-white/10 bg-white/[0.025] text-[#94A3B8] hover:border-white/20 hover:text-white"}`}
                 >
-                  {option.label}
+                  <span className="sm:hidden">{option.mobileLabel}</span>
+                  <span className="hidden sm:inline">{option.label}</span>
                 </button>
               );
             })}
@@ -351,7 +357,7 @@ export default function AdminSlotsPage() {
         </div>
 
         {/* ── DAY PICKER ──────────────────────────────────────────────── */}
-        <div style={{ marginTop: "2rem", display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: "0.5rem" }}>
+        <div aria-label="Choose a date" className="no-scrollbar -mx-4 mt-6 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:mt-8 sm:grid sm:grid-cols-7 sm:px-0">
           {weekDates.map((date) => {
             const dateKey = format(date, "yyyy-MM-dd");
             const isActive = dateKey === format(selectedDate, "yyyy-MM-dd");
@@ -363,6 +369,8 @@ export default function AdminSlotsPage() {
                 onClick={() => setSelectedDate(date)}
                 aria-label={`${format(date, "EEEE, MMMM d")}, ${bookingCount} booking${bookingCount === 1 ? "" : "s"}`}
                 title={`${bookingCount} booking${bookingCount === 1 ? "" : "s"} for this court`}
+                aria-pressed={isActive}
+                className="w-[72px] shrink-0 snap-start sm:w-auto"
                 style={{
                   position: "relative",
                   borderRadius: "14px",
@@ -417,29 +425,18 @@ export default function AdminSlotsPage() {
 
         {/* ── STATS STRIP ─────────────────────────────────────────────── */}
         <div
-          style={{
-            marginTop: "2rem",
-            display: "grid",
-            gridTemplateColumns: "repeat(3, 1fr)",
-            borderTop: "1px solid var(--line)",
-            borderBottom: "1px solid var(--line)",
-            marginBottom: "2rem",
-          }}
+          className="mt-5 mb-5 grid grid-cols-3 border-y border-[var(--line)] sm:mt-8 sm:mb-8"
         >
           {stats.map((s, i) => (
             <div
               key={s.label}
-              style={{
-                padding: "1rem 0",
-                paddingLeft: i === 0 ? 0 : "1.25rem",
-                paddingRight: i === stats.length - 1 ? 0 : "1.25rem",
-                borderRight: i < stats.length - 1 ? "1px solid var(--line)" : undefined,
-              }}
+              className="min-w-0 py-3 pl-3 first:pl-0 sm:py-4 sm:pl-5"
+              style={{ borderRight: i < stats.length - 1 ? "1px solid var(--line)" : undefined }}
             >
-              <span style={{ fontFamily: "var(--f-mono)", fontSize: "10px", letterSpacing: "0.14em", textTransform: "uppercase", color: "var(--fg-dim)", display: "block", marginBottom: "0.375rem" }}>
+              <span className="truncate text-[9px] sm:text-[10px]" style={{ fontFamily: "var(--f-mono)", letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--fg-dim)", display: "block", marginBottom: "0.375rem" }}>
                 {s.label}
               </span>
-              <span style={{ fontFamily: "var(--f-mono)", fontSize: "clamp(24px,2.5vw,36px)", fontWeight: 600, letterSpacing: "-0.04em", color: s.color, lineHeight: 1 }}>
+              <span className="text-2xl sm:text-4xl" style={{ fontFamily: "var(--f-mono)", fontWeight: 600, letterSpacing: "-0.04em", color: s.color, lineHeight: 1 }}>
                 {s.value}
               </span>
             </div>
@@ -475,17 +472,17 @@ export default function AdminSlotsPage() {
 
         {/* ── SLOT LIST ───────────────────────────────────────────────── */}
         <div style={{ border: "1px solid var(--line)", borderRadius: "20px", background: "var(--bg-soft)", overflow: "hidden" }}>
-          <div style={{ padding: "1.375rem 1.75rem", borderBottom: "1px solid var(--line)" }}>
+          <div className="border-b border-[var(--line)] p-4 sm:px-7 sm:py-[1.375rem]">
             <span className="eyebrow">Schedule</span>
-            <p style={{ fontSize: "16px", fontWeight: 600, color: "var(--fg)", marginTop: "0.25rem" }}>
+            <p className="mt-1 text-base font-semibold text-[var(--fg)]">
               {format(selectedDate, "EEEE, MMMM d")}
-              <span style={{ color: "var(--accent)", marginLeft: "0.5rem" }}>
-                · {activity === "PICKLEBALL" ? `Pickleball Court ${courtNumber}` : "Futsal"}
+              <span className="mt-1 block text-sm text-[var(--accent)] sm:mt-0 sm:ml-2 sm:inline sm:text-base">
+                {activity === "PICKLEBALL" ? `Pickleball Court ${courtNumber}` : "Futsal"}
               </span>
             </p>
           </div>
 
-          <div style={{ padding: "0 1.75rem" }}>
+          <div className="px-4 sm:px-7">
             {loading ? (
               <div style={{ padding: "2rem 0" }}>
                 <StatePanel
@@ -499,11 +496,11 @@ export default function AdminSlotsPage() {
               slots.map((slot) => (
                 <div
                   key={`${targetDate}-${slot.startHour}-${slot.endHour}`}
-                  style={{ borderTop: "1px solid var(--line)", padding: "1.25rem 0" }}
+                  className="border-t border-[var(--line)] py-4 sm:py-5"
                 >
-                  <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap" }}>
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     {/* Left: time + status + info */}
-                    <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="min-w-0 flex-1">
                       <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.625rem" }}>
                         <p style={{ fontSize: "clamp(16px,1.8vw,20px)", fontWeight: 600, color: "var(--fg)", letterSpacing: "-0.03em" }}>
                           {slot.time}
@@ -513,7 +510,7 @@ export default function AdminSlotsPage() {
                         </StatusBadge>
                       </div>
 
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: "1.25rem" }}>
+                      <div className="flex flex-wrap gap-x-6 gap-y-3">
                         <div>
                           <span style={{ fontFamily: "var(--f-mono)", fontSize: "10px", letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--fg-dim)", display: "block" }}>
                             Rate
@@ -526,25 +523,36 @@ export default function AdminSlotsPage() {
                           <span style={{ fontFamily: "var(--f-mono)", fontSize: "10px", letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--fg-dim)", display: "block" }}>
                             {slot.status === "booked" ? "Customer" : slot.status === "blocked" ? "Reason" : "Status"}
                           </span>
-                          <span style={{ fontSize: "13px", color: "var(--fg-3)", marginTop: 2, display: "block" }}>
+                          <span style={{ fontSize: slot.status === "booked" ? "15px" : "13px", fontWeight: slot.status === "booked" ? 600 : 400, color: slot.status === "booked" ? "var(--fg)" : "var(--fg-3)", marginTop: 2, display: "block" }}>
                             {slot.customer || "Open for booking"}
                           </span>
+                          {slot.status === "booked" && slot.customerPhone && (
+                            <a
+                              href={`tel:${slot.customerPhone.replace(/[^\d+]/g, "")}`}
+                              aria-label={`Call ${slot.customer} at ${slot.customerPhone}`}
+                              className="mt-1 inline-flex min-h-10 items-center gap-2 rounded-md text-base font-semibold tabular-nums text-[var(--accent)] underline decoration-transparent underline-offset-4 transition-colors hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                            >
+                              <Phone size={16} aria-hidden="true" />
+                              {slot.customerPhone}
+                            </a>
+                          )}
                         </div>
                       </div>
                     </div>
 
                     {/* Right: actions */}
-                    <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignSelf: "flex-start" }}>
+                    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                       {slot.status === "available" && (
                         <>
                           <button
-                            className="btn btn-primary btn-sm"
+                            className="btn btn-primary btn-sm min-h-11 justify-center sm:min-h-0"
                             onClick={() => openBookingForm(slot)}
                           >
-                            Book for customer
+                            <span className="sm:hidden">Book slot</span>
+                            <span className="hidden sm:inline">Book for customer</span>
                           </button>
                           <button
-                            className="btn btn-ghost btn-sm"
+                            className="btn btn-ghost btn-sm min-h-11 justify-center sm:min-h-0"
                             onClick={() => handleBlock(slot)}
                             disabled={processingKey === `${slot.startHour}-${slot.endHour}-block`}
                           >
@@ -556,7 +564,7 @@ export default function AdminSlotsPage() {
                       {slot.status === "booked" && (
                         <>
                           <button
-                            className="btn btn-ghost btn-sm"
+                            className="btn btn-ghost btn-sm min-h-11 justify-center sm:min-h-0"
                             onClick={() =>
                               slot.bookingId &&
                               router.push(`/admin/bookings?search=${encodeURIComponent(slot.bookingId)}`)
@@ -566,7 +574,7 @@ export default function AdminSlotsPage() {
                             View booking
                           </button>
                           <button
-                            className="btn btn-ghost btn-sm"
+                            className="btn btn-ghost btn-sm min-h-11 justify-center sm:min-h-0"
                             onClick={() => slot.bookingId && handleCancelBooking(slot.bookingId)}
                             disabled={!slot.bookingId || processingKey === `${slot.bookingId}-cancel`}
                           >
@@ -577,7 +585,7 @@ export default function AdminSlotsPage() {
 
                       {slot.status === "blocked" && slot.slotBlockId && (
                         <button
-                          className="btn btn-primary btn-sm"
+                          className="btn btn-primary btn-sm col-span-2 min-h-11 justify-center sm:min-h-0"
                           onClick={() => handleUnblock(slot.slotBlockId!)}
                           disabled={processingKey === `${slot.slotBlockId}-unblock`}
                         >
