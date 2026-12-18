@@ -53,6 +53,21 @@ test("splits value, collection and no-shows by period and activity", () => {
   assert.equal(result.periods.at(-2)!.noShows, 1);
 });
 
+test("backdated paid bookings add their actual collection to the historical period", () => {
+  const result = buildSalesInsights([
+    booking({
+      bookingDate: "2026-12-07T00:00:00.000Z",
+      paymentStatus: "PAID",
+      paidAmount: 900,
+    }),
+  ], "week", now);
+
+  assert.equal(result.totals.bookedValue, 1200);
+  assert.equal(result.totals.collected, 900);
+  assert.equal(result.periods.at(-2)!.collected, 900);
+  assert.equal(result.periods.at(-1)!.collected, 0);
+});
+
 test("hour fill rate divides by days in window and courts", () => {
   const result = buildSalesInsights([
     booking({ slots: [{ startHour: 19, activity: "PICKLEBALL" }] }),

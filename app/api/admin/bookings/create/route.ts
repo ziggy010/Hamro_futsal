@@ -3,7 +3,7 @@ import { prisma } from "../../../../../src/lib/prisma";
 import { requireAdmin } from "../../../../../src/lib/require-admin";
 import { getHourlyRate, type ActivityType } from "../../../../../lib/pricing";
 import { getErrorMessage, isUnauthorizedError } from "@/lib/utils/error-message";
-import { parseDateKey, venueDateTime } from "@/lib/venue-time";
+import { parseDateKey } from "@/lib/venue-time";
 
 type AdminBookingBody = {
   name?: string;
@@ -14,6 +14,7 @@ type AdminBookingBody = {
   activity?: ActivityType;
   courtNumber?: number;
   paymentStatus?: "PENDING" | "PAID";
+  paidAmount?: number;
 };
 
 export async function POST(req: Request) {
@@ -27,6 +28,10 @@ export async function POST(req: Request) {
     const startHour = Number(body.startHour);
     const endHour = Number(body.endHour);
     const paymentStatus = body.paymentStatus === "PAID" ? "PAID" : "PENDING";
+
+    if (paymentStatus === "PAID" && (typeof body.paidAmount !== "number" || !Number.isInteger(body.paidAmount) || body.paidAmount < 0)) {
+      return NextResponse.json({ error: "Enter a valid amount collected" }, { status: 400 });
+    }
 
     if (!name || !/^[0-9+\-\s]{7,15}$/.test(phone) || !body.bookingDate) {
       return NextResponse.json(
@@ -51,11 +56,6 @@ export async function POST(req: Request) {
     const bookingDate = parseDateKey(body.bookingDate);
     if (!bookingDate) {
       return NextResponse.json({ error: "Invalid booking date" }, { status: 400 });
-    }
-
-    const slotStart = venueDateTime(bookingDate, startHour);
-    if (slotStart <= new Date()) {
-      return NextResponse.json({ error: "Only upcoming slots can be booked" }, { status: 400 });
     }
 
     const hourlyRate = getHourlyRate(activity);
@@ -103,7 +103,7 @@ export async function POST(req: Request) {
           playersCount: activity === "PICKLEBALL" ? 4 : 10,
           paymentStatus,
           paidAt: paymentStatus === "PAID" ? new Date() : null,
-          paidAmount: paymentStatus === "PAID" ? hourlyRate : null,
+          paidAmount: paymentStatus === "PAID" ? body.paidAmount : null,
           totalPrice: hourlyRate,
           notes: "Created by venue admin",
           slots: {

@@ -83,11 +83,17 @@ function venueTodayLocal() {
   return new Date(y, m - 1, d);
 }
 
+function localDateFromKey(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
 export default function AdminSlotsPage() {
   const router = useRouter();
   const [activity, setActivity] = useState<ActivityType>("FUTSAL");
   const [courtNumber, setCourtNumber] = useState(1);
   const [selectedDate, setSelectedDate] = useState(() => venueTodayLocal());
+  const [weekStart, setWeekStart] = useState(() => venueTodayLocal());
   const [slots, setSlots] = useState<SlotRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -99,10 +105,15 @@ export default function AdminSlotsPage() {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [paymentStatus, setPaymentStatus] = useState<"PENDING" | "PAID">("PENDING");
+  const [paidAmount, setPaidAmount] = useState("");
   const hourlyRate = getHourlyRate(activity);
 
-  const weekDates = useMemo(() => Array.from({ length: 7 }).map((_, i) => addDays(venueTodayLocal(), i)), []);
+  const weekDates = useMemo(() => Array.from({ length: 7 }).map((_, i) => addDays(weekStart, i)), [weekStart]);
   const targetDate = useMemo(() => format(selectedDate, "yyyy-MM-dd"), [selectedDate]);
+  const showWeek = (start: Date) => {
+    setWeekStart(start);
+    setSelectedDate(start);
+  };
 
   const fetchBookingCounts = useCallback(async () => {
     try {
@@ -223,6 +234,7 @@ export default function AdminSlotsPage() {
     setCustomerName("");
     setCustomerPhone("");
     setPaymentStatus("PENDING");
+    setPaidAmount(String(hourlyRate));
     setActionError("");
   };
 
@@ -244,6 +256,7 @@ export default function AdminSlotsPage() {
           activity,
           courtNumber,
           paymentStatus,
+          paidAmount: paymentStatus === "PAID" ? Number(paidAmount) : undefined,
         }),
       });
       const data = await res.json();
@@ -301,12 +314,12 @@ export default function AdminSlotsPage() {
     }
   };
 
-  const availableCount = slots.filter((s) => s.status === "available").length;
+  const availableCount = slots.filter((s) => s.status === "available" || s.status === "past").length;
   const bookedCount = slots.filter((s) => s.status === "booked").length;
   const blockedCount = slots.filter((s) => s.status === "blocked").length;
 
   const stats = [
-    { label: "Available", value: availableCount, color: "#7EF7C1" },
+    { label: "Unbooked", value: availableCount, color: "#7EF7C1" },
     { label: "Booked", value: bookedCount, color: "var(--accent)" },
     { label: "Blocked", value: blockedCount, color: "rgba(255,150,150,0.8)" },
   ];
@@ -367,7 +380,32 @@ export default function AdminSlotsPage() {
         </div>
 
         {/* ── DAY PICKER ──────────────────────────────────────────────── */}
-        <div aria-label="Choose a date" className="no-scrollbar -mx-4 mt-6 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:mt-8 sm:grid sm:grid-cols-7 sm:px-0">
+        <div className="mt-6 flex flex-wrap items-end justify-between gap-3 sm:mt-8">
+          <div>
+            <span className="eyebrow">Choose a date</span>
+            <p className="mt-1 text-sm text-[var(--fg-3)]">
+              {format(weekDates[0], "MMM d, yyyy")} – {format(weekDates[6], "MMM d, yyyy")}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn btn-ghost btn-sm min-h-11" onClick={() => showWeek(addDays(weekStart, -7))} aria-label="Previous seven days">← Previous</button>
+            <button type="button" className="btn btn-ghost btn-sm min-h-11" onClick={() => showWeek(venueTodayLocal())}>Today</button>
+            <button type="button" className="btn btn-ghost btn-sm min-h-11" onClick={() => showWeek(addDays(weekStart, 7))} aria-label="Next seven days">Next →</button>
+            <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--bg-soft)] px-3 text-xs text-[var(--fg-3)]">
+              Jump to
+              <input
+                type="date"
+                value={targetDate}
+                onChange={(event) => {
+                  if (event.target.value) showWeek(localDateFromKey(event.target.value));
+                }}
+                aria-label="Jump to date"
+                className="min-w-0 bg-transparent text-sm text-[var(--fg)] outline-none"
+              />
+            </label>
+          </div>
+        </div>
+        <div aria-label="Choose a date" className="no-scrollbar -mx-4 mt-3 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-7 sm:px-0">
           {weekDates.map((date) => {
             const dateKey = format(date, "yyyy-MM-dd");
             const isActive = dateKey === format(selectedDate, "yyyy-MM-dd");
@@ -507,7 +545,6 @@ export default function AdminSlotsPage() {
                 <div
                   key={`${targetDate}-${slot.startHour}-${slot.endHour}`}
                   className="border-t border-[var(--line)] py-4 sm:py-5"
-                  style={{ opacity: slot.status === "past" ? 0.45 : 1 }}
                 >
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     {/* Left: time + status + info */}
@@ -517,7 +554,7 @@ export default function AdminSlotsPage() {
                           {slot.time}
                         </p>
                         <StatusBadge color={slotStatusColor(slot.status)}>
-                          {slot.status === "available" ? "Available" : slot.status === "booked" ? "Booked" : slot.status === "past" ? "Passed" : "Blocked"}
+                          {slot.status === "available" ? "Available" : slot.status === "booked" ? "Booked" : slot.status === "past" ? "Unbooked" : "Blocked"}
                         </StatusBadge>
                       </div>
 
@@ -535,7 +572,7 @@ export default function AdminSlotsPage() {
                             {slot.status === "booked" ? "Customer" : slot.status === "blocked" ? "Reason" : "Status"}
                           </span>
                           <span style={{ fontSize: slot.status === "booked" ? "15px" : "13px", fontWeight: slot.status === "booked" ? 600 : 400, color: slot.status === "booked" ? "var(--fg)" : "var(--fg-3)", marginTop: 2, display: "block" }}>
-                            {slot.customer || (slot.status === "past" ? "Not booked" : "Open for booking")}
+                            {slot.customer || (slot.status === "past" ? "Past slot · not booked" : "Open for booking")}
                           </span>
                           {slot.status === "booked" && slot.customerPhone && (
                             <a
@@ -553,7 +590,7 @@ export default function AdminSlotsPage() {
 
                     {/* Right: actions */}
                     <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                      {slot.status === "available" && (
+                      {(slot.status === "available" || slot.status === "past") && (
                         <>
                           <button
                             className="btn btn-primary btn-sm min-h-11 justify-center sm:min-h-0"
@@ -562,13 +599,15 @@ export default function AdminSlotsPage() {
                             <span className="sm:hidden">Book slot</span>
                             <span className="hidden sm:inline">Book for customer</span>
                           </button>
-                          <button
-                            className="btn btn-ghost btn-sm min-h-11 justify-center sm:min-h-0"
-                            onClick={() => handleBlock(slot)}
-                            disabled={processingKey === `${slot.startHour}-${slot.endHour}-block`}
-                          >
-                            {processingKey === `${slot.startHour}-${slot.endHour}-block` ? "Blocking..." : "Block slot"}
-                          </button>
+                          {slot.status === "available" && (
+                            <button
+                              className="btn btn-ghost btn-sm min-h-11 justify-center sm:min-h-0"
+                              onClick={() => handleBlock(slot)}
+                              disabled={processingKey === `${slot.startHour}-${slot.endHour}-block`}
+                            >
+                              {processingKey === `${slot.startHour}-${slot.endHour}-block` ? "Blocking..." : "Block slot"}
+                            </button>
+                          )}
                         </>
                       )}
 
@@ -633,6 +672,11 @@ export default function AdminSlotsPage() {
                 <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
                   {activity === "PICKLEBALL" ? `Pickleball Court ${courtNumber}` : "Futsal"} · {format(selectedDate, "EEE, MMM d")} · {bookingSlot.time}
                 </p>
+                {bookingSlot.status === "past" && (
+                  <p className="mt-3 text-sm leading-6 text-[#B8FF3B]">
+                    Recording a past slot. Choose Already paid if payment was collected; otherwise it will remain pending in sales.
+                  </p>
+                )}
               </div>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setBookingSlot(null)}>Close</button>
             </div>
@@ -656,6 +700,19 @@ export default function AdminSlotsPage() {
                   ))}
                 </div>
               </div>
+              {paymentStatus === "PAID" && (
+                <label className="grid gap-2 text-sm text-[#AAB4C3]">
+                  Amount collected (NPR)
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={paidAmount}
+                    onChange={(event) => setPaidAmount(event.target.value)}
+                    className="rounded-[14px] border border-white/10 bg-white/[0.035] px-4 py-3 text-white outline-none transition focus:border-[#B8FF3B]"
+                  />
+                </label>
+              )}
             </div>
 
             {actionError && <p className="mt-4 rounded-[14px] border border-red-400/20 bg-red-400/5 px-4 py-3 text-sm text-red-300">{actionError}</p>}
@@ -669,7 +726,7 @@ export default function AdminSlotsPage() {
                 type="button"
                 className="btn btn-primary"
                 onClick={handleAdminBooking}
-                disabled={!customerName.trim() || !customerPhone.trim() || processingKey.endsWith("-book")}
+                disabled={!customerName.trim() || !customerPhone.trim() || (paymentStatus === "PAID" && (paidAmount.trim() === "" || !Number.isInteger(Number(paidAmount)) || Number(paidAmount) < 0)) || processingKey.endsWith("-book")}
               >
                 {processingKey.endsWith("-book") ? "Booking..." : "Confirm booking"}
               </button>
