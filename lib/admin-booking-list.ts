@@ -1,0 +1,61 @@
+import { storedDateKey } from "./venue-time";
+
+export type BookingView = "TODAY" | "UPCOMING" | "UNPAID" | "HISTORY" | "ALL" | "DATE";
+
+type ListBooking = {
+  bookingDate: string;
+  createdAt: string;
+  id: string;
+  paymentStatus: string;
+  status: string;
+  user: { name: string; phone: string };
+  slots: { startHour: number }[];
+};
+
+const activeStatuses = new Set(["PRIVATE_CONFIRMED", "OPEN_PENDING_FILL", "OPEN_CONFIRMED"]);
+
+function priority(date: string, today: string) {
+  return date === today ? 0 : date > today ? 1 : 2;
+}
+
+export function selectAdminBookings<T extends ListBooking>(
+  bookings: T[],
+  view: BookingView,
+  today: string,
+  search: string,
+  selectedDay: string,
+): T[] {
+  const query = search.trim().toLowerCase();
+  const sortView = query ? "ALL" : view;
+  const selected = bookings.filter((booking) => {
+    if (query) {
+      return booking.user.name.toLowerCase().includes(query)
+        || booking.user.phone.includes(query)
+        || booking.id.toLowerCase().includes(query);
+    }
+
+    const date = storedDateKey(booking.bookingDate);
+    if (view === "TODAY") return date === today;
+    if (view === "UPCOMING") return date > today && activeStatuses.has(booking.status);
+    if (view === "HISTORY") return date < today;
+    if (view === "DATE") return date === selectedDay;
+    if (view === "UNPAID") return booking.paymentStatus === "PENDING" && activeStatuses.has(booking.status);
+    return true;
+  });
+
+  return selected.sort((a, b) => {
+    const dateA = storedDateKey(a.bookingDate);
+    const dateB = storedDateKey(b.bookingDate);
+    if (sortView !== "TODAY" && sortView !== "DATE" && sortView !== "HISTORY") {
+      const priorityDiff = priority(dateA, today) - priority(dateB, today);
+      if (priorityDiff) return priorityDiff;
+    }
+    if (dateA !== dateB) {
+      const futureFirst = sortView === "UPCOMING" || (sortView !== "HISTORY" && dateA > today && dateB > today);
+      return futureFirst ? dateA.localeCompare(dateB) : dateB.localeCompare(dateA);
+    }
+    const hourA = Math.min(...a.slots.map((slot) => slot.startHour));
+    const hourB = Math.min(...b.slots.map((slot) => slot.startHour));
+    return hourA - hourB || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
+  });
+}

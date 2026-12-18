@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { CalendarDays, Phone, Search, User } from "lucide-react";
 import ModalShell from "@/components/ui/modal-shell";
 import StatePanel from "@/components/ui/state-panel";
+import { selectAdminBookings, type BookingView } from "@/lib/admin-booking-list";
 import { getErrorMessage } from "@/lib/utils/error-message";
 import { bookingEnd, bookingStart, storedDateKey, venueDateKey } from "@/lib/venue-time";
 
@@ -40,9 +41,17 @@ function formatSlotRange(slots: { startHour: number; endHour: number }[] | undef
 }
 
 function formatDateLabel(dateString: string) {
-  const date = new Date(dateString);
+  const [year, month, day] = storedDateKey(dateString).split("-").map(Number);
+  const date = new Date(year, month - 1, day);
   if (Number.isNaN(date.getTime())) return "Unknown date";
   return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+
+function formatGroupDate(dateKey: string) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-US", {
+    weekday: "long", month: "long", day: "numeric", year: "numeric",
+  });
 }
 
 function isBookingFinished(booking: BookingApi) {
@@ -105,8 +114,9 @@ export default function AdminBookingsPage() {
   const [actionError, setActionError] = useState("");
   const [processingId, setProcessingId] = useState("");
   const [search, setSearch] = useState("");
-  const [showFinishedBookings, setShowFinishedBookings] = useState(false);
-  const [dateFilter, setDateFilter] = useState<"ALL" | "TODAY">("ALL");
+  const [view, setView] = useState<BookingView>("TODAY");
+  const [selectedDay, setSelectedDay] = useState("");
+  const [visibleCount, setVisibleCount] = useState(30);
   const [paymentBooking, setPaymentBooking] = useState<BookingApi | null>(null);
   const [paymentAmount, setPaymentAmount] = useState("");
 
@@ -128,7 +138,10 @@ export default function AdminBookingsPage() {
 
   useEffect(() => {
     const searchParam = searchParams.get("search");
-    if (searchParam) setSearch(searchParam);
+    if (searchParam) {
+      setSearch(searchParam);
+      setVisibleCount(30);
+    }
   }, [searchParams]);
 
   const openPaymentDialog = (booking: BookingApi) => {
@@ -211,30 +224,31 @@ export default function AdminBookingsPage() {
     }
   };
 
-  const filteredBookings = useMemo(() => {
-    const today = venueDateKey();
-    return bookings.filter((booking) => {
-      const matchesSearch =
-        booking.user.name.toLowerCase().includes(search.toLowerCase()) ||
-        booking.user.phone.includes(search) ||
-        booking.id.toLowerCase().includes(search.toLowerCase());
-      let matchesDate = true;
-      if (dateFilter === "TODAY") {
-        matchesDate = storedDateKey(booking.bookingDate) === today;
-      }
-      return matchesSearch && matchesDate;
-    });
-  }, [bookings, search, dateFilter]);
-
-  const activeBookings = useMemo(() => filteredBookings.filter((b) => !isBookingFinished(b)), [filteredBookings]);
-  const finishedBookings = useMemo(() => filteredBookings.filter((b) => isBookingFinished(b)), [filteredBookings]);
+  const today = venueDateKey();
+  const filteredBookings = useMemo(
+    () => selectAdminBookings(bookings, view, today, search, selectedDay),
+    [bookings, view, today, search, selectedDay],
+  );
+  const visibleBookings = view === "TODAY" && !search.trim()
+    ? filteredBookings
+    : filteredBookings.slice(0, visibleCount);
+  const bookingGroups = useMemo(() => {
+    const groups: { date: string; bookings: BookingApi[] }[] = [];
+    for (const booking of visibleBookings) {
+      const date = storedDateKey(booking.bookingDate);
+      const lastGroup = groups.at(-1);
+      if (lastGroup?.date === date) lastGroup.bookings.push(booking);
+      else groups.push({ date, bookings: [booking] });
+    }
+    return groups;
+  }, [visibleBookings]);
 
   const todaysBookingsCount = useMemo(() => {
     const today = venueDateKey();
     return bookings.filter((b) => storedDateKey(b.bookingDate) === today).length;
   }, [bookings]);
 
-  const upcomingCount = useMemo(() => bookings.filter((b) => !isBookingFinished(b)).length, [bookings]);
+  const upcomingCount = useMemo(() => selectAdminBookings(bookings, "UPCOMING", today, "", "").length, [bookings, today]);
   const pendingPaymentCount = useMemo(() => bookings.filter((b) => b.paymentStatus === "PENDING" && isActiveBooking(b)).length, [bookings]);
 
   const noShowCounts = useMemo(() => {
@@ -245,18 +259,8 @@ export default function AdminBookingsPage() {
     return counts;
   }, [bookings]);
 
-  const filterBtnStyle = (active: boolean): React.CSSProperties => ({
-    padding: "0.375rem 0.875rem",
-    borderRadius: "999px",
-    border: `1px solid ${active ? "var(--fg-3)" : "var(--line)"}`,
-    background: active ? "rgba(255,255,255,0.07)" : "transparent",
-    color: active ? "var(--fg)" : "var(--fg-dim)",
-    fontSize: "13px",
-    cursor: "pointer",
-    transition: "all .15s",
-  });
-
-  function BookingCard({ booking, past }: { booking: BookingApi; past?: boolean }) {
+  function BookingCard({ booking }: { booking: BookingApi }) {
+    const past = isBookingFinished(booking);
     const canManage = canManageBooking(booking);
     const canCancel = isActiveBooking(booking);
     const canMarkNoShow = isActiveBooking(booking) && hasGameStarted(booking);
@@ -266,7 +270,6 @@ export default function AdminBookingsPage() {
         style={{
           borderTop: "1px solid var(--line)",
           padding: "1.375rem 0",
-          opacity: past ? 0.82 : 1,
         }}
       >
         {/* Top row */}
@@ -276,6 +279,9 @@ export default function AdminBookingsPage() {
               {formatSlotRange(booking.slots)}
             </p>
             <StatusBadge color={statusColor(booking.status)}>{statusLabel(booking.status)}</StatusBadge>
+            {past && isActiveBooking(booking) && (
+              <StatusBadge color="var(--fg-3)">Finished</StatusBadge>
+            )}
             <StatusBadge color={booking.paymentStatus === "PAID" ? "var(--accent)" : "#F4D35E"}>
               {booking.paymentStatus === "PAID" ? "Paid" : "Pending"}
             </StatusBadge>
@@ -313,7 +319,9 @@ export default function AdminBookingsPage() {
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
             <Phone size={14} style={{ color: "var(--fg-dim)" }} />
-            <span style={{ fontSize: "15px", color: "var(--fg-3)" }}>{booking.user.phone}</span>
+            <a href={`tel:${booking.user.phone.replace(/[^\d+]/g, "")}`} className="text-[15px] text-[var(--fg-3)] underline decoration-transparent underline-offset-4 hover:text-[var(--accent)] hover:decoration-current">
+              {booking.user.phone}
+            </a>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
             <CalendarDays size={14} style={{ color: "var(--fg-dim)" }} />
@@ -406,6 +414,18 @@ export default function AdminBookingsPage() {
     { label: "Upcoming", value: upcomingCount },
     { label: "Pending payment", value: pendingPaymentCount },
   ];
+  const views: { id: BookingView; label: string; count: number }[] = [
+    { id: "TODAY", label: "Today", count: todaysBookingsCount },
+    { id: "UPCOMING", label: "Upcoming", count: upcomingCount },
+    { id: "UNPAID", label: "Unpaid", count: pendingPaymentCount },
+    { id: "HISTORY", label: "History", count: bookings.filter((booking) => storedDateKey(booking.bookingDate) < today).length },
+    { id: "ALL", label: "All", count: bookings.length },
+  ];
+  const resultsTitle = search.trim()
+    ? "Search results"
+    : view === "DATE"
+      ? formatGroupDate(selectedDay)
+      : views.find((item) => item.id === view)?.label ?? "Bookings";
 
   return (
     <main className="min-h-screen pb-20">
@@ -427,7 +447,7 @@ export default function AdminBookingsPage() {
           Bookings.
         </h1>
         <p style={{ marginTop: "1rem", fontSize: "16px", lineHeight: 1.7, color: "var(--fg-3)", maxWidth: "52ch" }}>
-          Track, filter, and manage all reservations from one place.
+          Today&apos;s schedule first. Switch views or search any booking when you need it.
         </p>
 
         {/* ── STATS STRIP ─────────────────────────────────────────────── */}
@@ -489,58 +509,76 @@ export default function AdminBookingsPage() {
         )}
 
         {/* ── SEARCH + FILTERS ────────────────────────────────────────── */}
-        <div style={{ border: "1px solid var(--line)", borderRadius: "16px", background: "var(--bg-soft)", padding: "1.125rem 1.25rem", marginBottom: "1.5rem" }}>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.875rem", alignItems: "center" }}>
-            {/* Search */}
-            <div style={{ position: "relative", flex: "1 1 240px", maxWidth: "360px" }}>
-              <Search size={14} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--fg-dim)", pointerEvents: "none" }} />
-              <input
-                type="text"
-                placeholder="Search by name, phone, or ID"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                style={{
-                  width: "100%",
-                  borderRadius: "12px",
-                  border: "1px solid var(--line)",
-                  background: "var(--bg)",
-                  padding: "0.5rem 0.875rem 0.5rem 2.25rem",
-                  fontSize: "13px",
-                  color: "var(--fg)",
-                  outline: "none",
-                  boxSizing: "border-box",
-                }}
-                onFocus={(e) => (e.currentTarget.style.borderColor = "var(--accent)")}
-                onBlur={(e) => (e.currentTarget.style.borderColor = "var(--line)")}
-              />
-            </div>
-
-            {/* Date filter */}
-            <div style={{ display: "flex", gap: "0.375rem", flexWrap: "wrap" }}>
-              <button
-                onClick={() => setDateFilter(dateFilter === "TODAY" ? "ALL" : "TODAY")}
-                style={filterBtnStyle(dateFilter === "TODAY")}
-              >
-                Today
-              </button>
-            </div>
+        <div className="mb-6 overflow-hidden rounded-[18px] border border-[var(--line)] bg-[var(--bg-soft)]">
+          <div aria-label="Booking views" className="no-scrollbar flex gap-2 overflow-x-auto border-b border-[var(--line)] p-3 sm:flex-wrap sm:p-4">
+            {views.map((option) => {
+              const active = view === option.id && !search.trim();
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setView(option.id);
+                    setSearch("");
+                    setVisibleCount(30);
+                  }}
+                  className={`flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${active ? "border-[var(--accent)] bg-[var(--accent)] text-[#081006]" : "border-white/10 text-[var(--fg-3)] hover:border-white/25 hover:text-[var(--fg)]"}`}
+                >
+                  {option.label}
+                  <span className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] ${active ? "bg-black/15" : "bg-white/[0.06]"}`}>
+                    {option.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
+          <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:p-4">
+            <label className="relative min-w-0 flex-1">
+              <span className="sr-only">Search all bookings</span>
+              <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--fg-dim)]" />
+              <input
+                type="search"
+                placeholder="Search all names, phones, or booking IDs"
+                value={search}
+                onChange={(event) => { setSearch(event.target.value); setVisibleCount(30); }}
+                className="min-h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] py-2 pl-10 pr-4 text-sm text-[var(--fg)] outline-none transition-colors placeholder:text-[var(--fg-dim)] focus:border-[var(--accent)]"
+              />
+            </label>
+            <label className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 text-xs text-[var(--fg-3)] sm:justify-start">
+              Play date
+              <input
+                type="date"
+                aria-label="Find bookings by play date"
+                value={view === "DATE" && !search.trim() ? selectedDay : ""}
+                onChange={(event) => {
+                  setSelectedDay(event.target.value);
+                  setView(event.target.value ? "DATE" : "TODAY");
+                  setSearch("");
+                  setVisibleCount(30);
+                }}
+                className="min-w-0 bg-transparent text-sm text-[var(--fg)] outline-none"
+                style={{ colorScheme: "dark" }}
+              />
+            </label>
+          </div>
+          {search.trim() && (
+            <p className="px-4 pb-3 text-xs text-[var(--fg-dim)]">Searching every date and court.</p>
+          )}
         </div>
 
         {/* ── BOOKING LIST ────────────────────────────────────────────── */}
-        <div style={{ border: "1px solid var(--line)", borderRadius: "20px", background: "var(--bg-soft)", overflow: "hidden" }}>
-          <div style={{ padding: "1.375rem 1.75rem", borderBottom: "1px solid var(--line)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div className="overflow-hidden rounded-[20px] border border-[var(--line)] bg-[var(--bg-soft)]">
+          <div className="flex items-center justify-between gap-4 border-b border-[var(--line)] px-4 py-5 sm:px-7">
             <div>
-              <span className="eyebrow">Results</span>
-              <p style={{ fontSize: "16px", fontWeight: 600, color: "var(--fg)", marginTop: "0.25rem" }}>
-                {filteredBookings.length} booking{filteredBookings.length !== 1 ? "s" : ""} found
-              </p>
+              <span className="eyebrow">Schedule</span>
+              <h2 className="mt-1 text-lg font-semibold text-[var(--fg)]">{resultsTitle}</h2>
             </div>
+            <span className="rounded-lg border border-white/10 px-2.5 py-1 font-mono text-sm text-[var(--fg-3)]">{filteredBookings.length}</span>
           </div>
 
-          <div style={{ padding: "0 1.75rem" }}>
-            {loading ? (
-              <div style={{ padding: "2rem 0" }}>
+          {loading ? (
+              <div className="p-4 sm:p-7">
                 <StatePanel
                   variant="loading"
                   title="Checking booking activity"
@@ -549,62 +587,35 @@ export default function AdminBookingsPage() {
                 />
               </div>
             ) : filteredBookings.length === 0 ? (
-              <div style={{ padding: "2rem 0" }}>
+              <div className="p-4 sm:p-7">
                 <StatePanel
-                  title="No bookings match these filters"
-                  text="Try changing the search text or filter pills to widen the booking list."
+                  title={search.trim() ? "No matching bookings" : view === "TODAY" ? "No bookings for today" : "No bookings in this view"}
+                  text={search.trim() ? "Try a different name, phone number, or booking ID." : "Choose another view or play date to look through the schedule."}
                   className="rounded-[20px] p-5 shadow-none"
                 />
               </div>
             ) : (
-              <>
-                {activeBookings.map((booking) => (
-                  <BookingCard key={booking.id} booking={booking} />
+              <div>
+                {bookingGroups.map((group) => (
+                  <section key={group.date} aria-label={formatGroupDate(group.date)}>
+                    <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] bg-white/[0.025] px-4 py-3 sm:px-7">
+                      <h3 className="text-sm font-semibold text-[var(--fg)]">{group.date === today ? "Today" : formatGroupDate(group.date)}</h3>
+                      <span className="font-mono text-xs text-[var(--fg-dim)]">{group.bookings.length} shown</span>
+                    </div>
+                    <div className="px-4 sm:px-7">
+                      {group.bookings.map((booking) => <BookingCard key={booking.id} booking={booking} />)}
+                    </div>
+                  </section>
                 ))}
-              </>
+                {visibleBookings.length < filteredBookings.length && (
+                  <div className="border-t border-[var(--line)] px-4 py-4 text-center sm:px-7">
+                    <button type="button" className="btn btn-ghost btn-sm min-h-11" onClick={() => setVisibleCount((count) => count + 30)}>
+                      Show more · {filteredBookings.length - visibleBookings.length} remaining
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
-          </div>
-
-          {/* Finished bookings toggle */}
-          {!loading && finishedBookings.length > 0 && (
-            <div style={{ borderTop: "1px solid var(--line)" }}>
-              <button
-                type="button"
-                onClick={() => setShowFinishedBookings((prev) => !prev)}
-                style={{
-                  width: "100%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "1.125rem 1.75rem",
-                  background: "transparent",
-                  border: "none",
-                  cursor: "pointer",
-                  textAlign: "left",
-                }}
-              >
-                <div>
-                  <span style={{ fontFamily: "var(--f-mono)", fontSize: "10px", letterSpacing: "0.14em", textTransform: "uppercase", color: "var(--fg-dim)" }}>
-                    Booking history
-                  </span>
-                  <p style={{ fontSize: "14px", fontWeight: 500, color: "var(--fg)", marginTop: "0.25rem" }}>
-                    {finishedBookings.length} finished booking{finishedBookings.length !== 1 ? "s" : ""}
-                  </p>
-                </div>
-                <span className="btn-text" style={{ fontSize: "13px" }}>
-                  {showFinishedBookings ? "Hide" : "Show"}
-                </span>
-              </button>
-
-              {showFinishedBookings && (
-                <div style={{ padding: "0 1.75rem", borderTop: "1px solid var(--line)" }}>
-                  {finishedBookings.map((booking) => (
-                    <BookingCard key={booking.id} booking={booking} past />
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </section>
 
