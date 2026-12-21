@@ -45,6 +45,14 @@ type SlotRow = {
   slotBlockId?: string;
 };
 
+const timePeriods = [
+  { id: "morning", label: "Morning", hours: "6 AM – 12 PM", start: 6, end: 12 },
+  { id: "afternoon", label: "Afternoon", hours: "12 PM – 5 PM", start: 12, end: 17 },
+  { id: "evening", label: "Evening & night", hours: "5 PM – 10 PM", start: 17, end: 22 },
+] as const;
+
+type TimePeriod = (typeof timePeriods)[number]["id"];
+
 function hourTo12(hour: number) {
   const suffix = hour >= 12 ? "PM" : "AM";
   const normalized = hour % 12 === 0 ? 12 : hour % 12;
@@ -111,6 +119,7 @@ export default function AdminSlotsPage() {
   const [paidAmount, setPaidAmount] = useState("");
   const [repeatWeeks, setRepeatWeeks] = useState(1);
   const [view, setView] = useState<"schedule" | "regular">("schedule");
+  const [selectedPeriod, setSelectedPeriod] = useState<TimePeriod>("morning");
   const hourlyRate = getHourlyRate(activity);
 
   const weekDates = useMemo(() => Array.from({ length: 7 }).map((_, i) => addDays(weekStart, i)), [weekStart]);
@@ -326,6 +335,8 @@ export default function AdminSlotsPage() {
   const availableCount = slots.filter((s) => s.status === "available" || s.status === "past").length;
   const bookedCount = slots.filter((s) => s.status === "booked").length;
   const blockedCount = slots.filter((s) => s.status === "blocked").length;
+  const activePeriod = timePeriods.find((period) => period.id === selectedPeriod)!;
+  const periodSlots = slots.filter((slot) => slot.startHour >= activePeriod.start && slot.startHour < activePeriod.end);
 
   const stats = [
     { label: "Unbooked", value: availableCount, color: "#7EF7C1" },
@@ -547,7 +558,30 @@ export default function AdminSlotsPage() {
             </p>
           </div>
 
-          <div className="px-4 sm:px-7">
+          <div className="grid grid-cols-3 gap-2 border-b border-[var(--line)] p-3 sm:gap-3 sm:p-5" aria-label="Choose time of day">
+            {timePeriods.map((period) => {
+              const periodBookings = slots.filter((slot) => slot.startHour >= period.start && slot.startHour < period.end && slot.status === "booked").length;
+              const active = selectedPeriod === period.id;
+              return (
+                <button
+                  key={period.id}
+                  type="button"
+                  aria-pressed={active}
+                  aria-controls="admin-period-slots"
+                  onClick={() => setSelectedPeriod(period.id)}
+                  className={`min-w-0 rounded-[14px] border px-2 py-3 text-left transition duration-200 sm:px-4 sm:py-4 ${active ? "border-[#B8FF3B] bg-[#B8FF3B]/10 shadow-[inset_0_1px_0_rgba(184,255,59,0.15)]" : "border-white/10 bg-white/[0.025] hover:border-white/25 hover:bg-white/[0.05]"}`}
+                >
+                  <span className={`block text-xs font-semibold sm:text-base ${active ? "text-[#B8FF3B]" : "text-white"}`}>
+                    {period.id === "evening" ? <><span className="sm:hidden">Evening</span><span className="hidden sm:inline">Evening &amp; night</span></> : period.label}
+                  </span>
+                  <span className="mt-1 block text-[10px] text-[var(--fg-3)] sm:text-xs">{period.hours}</span>
+                  <span className={`mt-2 block text-[10px] font-medium sm:text-xs ${periodBookings ? "text-[#B8FF3B]" : "text-[var(--fg-dim)]"}`}>{periodBookings} booked</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div id="admin-period-slots" className="px-4 sm:px-7" aria-label={`${activePeriod.label} slots`}>
             {loading ? (
               <div style={{ padding: "2rem 0" }}>
                 <StatePanel
@@ -558,7 +592,7 @@ export default function AdminSlotsPage() {
                 />
               </div>
             ) : (
-              slots.map((slot) => (
+              periodSlots.map((slot) => (
                 <div
                   key={`${targetDate}-${slot.startHour}-${slot.endHour}`}
                   className="border-t border-[var(--line)] py-4 sm:py-5"
