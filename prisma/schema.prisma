@@ -82,7 +82,10 @@ model RateLimit {
 
 model Booking {
   id            String        @id @default(cuid())
-  userId        String
+  userId        String?
+  customerName  String        @default("Customer")
+  customerPhone String?
+  seriesId      String?
   bookingType   BookingType
   status        BookingStatus
   bookingDate   DateTime
@@ -95,11 +98,12 @@ model Booking {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   slots    BookingSlot[]
   openGame OpenGame?
 
   @@index([bookingDate])
+  @@index([seriesId])
   @@index([status])
   @@index([bookingType])
 }

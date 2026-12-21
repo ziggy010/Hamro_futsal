@@ -36,14 +36,15 @@ export async function GET(req: Request) {
           },
         },
       },
-      include: {
-        booking: {
-          include: isAdmin
-            ? {
-                user: { select: { name: true, phone: true } },
-              }
-            : undefined,
-        },
+      select: {
+        id: true,
+        slotDate: true,
+        startHour: true,
+        endHour: true,
+        price: true,
+        booking: isAdmin ? {
+          select: { id: true, customerName: true, customerPhone: true },
+        } : false,
       },
       orderBy: {
         startHour: "asc",
@@ -56,6 +57,9 @@ export async function GET(req: Request) {
         activity,
         courtNumber,
       },
+      select: isAdmin
+        ? { id: true, blockDate: true, startHour: true, endHour: true, reason: true, note: true }
+        : { startHour: true, endHour: true },
       orderBy: {
         startHour: "asc",
       },

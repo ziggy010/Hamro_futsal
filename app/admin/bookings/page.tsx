@@ -19,12 +19,15 @@ type BookingApi = {
     | "CANCELLED"
     | "NO_SHOW";
   bookingDate: string;
+  customerName: string;
+  customerPhone: string | null;
+  seriesId: string | null;
   paymentStatus: "PENDING" | "PAID";
   paidAt?: string | null;
   paidAmount?: number | null;
   totalPrice: number;
   createdAt: string;
-  user: { id: string; name: string; phone: string; email?: string | null };
+  user: { id: string; name: string; phone: string | null; email?: string | null } | null;
   slots: { id: string; startHour: number; endHour: number; price: number; activity: "FUTSAL" | "PICKLEBALL"; courtNumber: number }[];
 };
 
@@ -181,7 +184,7 @@ export default function AdminBookingsPage() {
   };
 
   const handleNoShow = async (booking: BookingApi, noShow: boolean) => {
-    if (noShow && !confirm(`Mark ${booking.user.name} as a no-show for this booking?`)) return;
+    if (noShow && !confirm(`Mark ${booking.customerName} as a no-show for this booking?`)) return;
     try {
       setProcessingId(booking.id);
       setActionError("");
@@ -193,7 +196,7 @@ export default function AdminBookingsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Failed to update no-show");
-      setActionMessage(noShow ? `${booking.user.name} marked as a no-show.` : "No-show removed.");
+      setActionMessage(noShow ? `${booking.customerName} marked as a no-show.` : "No-show removed.");
       await fetchBookings();
     } catch (err: unknown) {
       setActionError(getErrorMessage(err, "Error updating no-show"));
@@ -219,6 +222,28 @@ export default function AdminBookingsPage() {
       await fetchBookings();
     } catch (err: unknown) {
       setActionError(getErrorMessage(err, "Error cancelling booking"));
+    } finally {
+      setProcessingId("");
+    }
+  };
+
+  const handleCancelSeries = async (booking: BookingApi) => {
+    if (!booking.seriesId || !confirm(`Cancel all upcoming weekly bookings for ${booking.customerName}? Past visits and sales will stay.`)) return;
+    try {
+      setProcessingId(booking.id);
+      setActionError("");
+      setActionMessage("");
+      const res = await fetch("/api/admin/bookings/cancel-series", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seriesId: booking.seriesId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Failed to cancel weekly bookings");
+      setActionMessage(`Cancelled ${data.cancelledCount} upcoming weekly booking${data.cancelledCount === 1 ? "" : "s"}.`);
+      await fetchBookings();
+    } catch (err: unknown) {
+      setActionError(getErrorMessage(err, "Error cancelling weekly bookings"));
     } finally {
       setProcessingId("");
     }
@@ -254,7 +279,8 @@ export default function AdminBookingsPage() {
   const noShowCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const b of bookings) {
-      if (b.status === "NO_SHOW") counts[b.user.id] = (counts[b.user.id] || 0) + 1;
+      const customerKey = b.user?.id || b.customerPhone || b.id;
+      if (b.status === "NO_SHOW") counts[customerKey] = (counts[customerKey] || 0) + 1;
     }
     return counts;
   }, [bookings]);
@@ -264,7 +290,7 @@ export default function AdminBookingsPage() {
     const canManage = canManageBooking(booking);
     const canCancel = isActiveBooking(booking);
     const canMarkNoShow = isActiveBooking(booking) && hasGameStarted(booking);
-    const customerNoShows = noShowCounts[booking.user.id] || 0;
+    const customerNoShows = noShowCounts[booking.user?.id || booking.customerPhone || booking.id] || 0;
     return (
       <div
         style={{
@@ -290,6 +316,7 @@ export default function AdminBookingsPage() {
                 ? `Pickleball · Court ${booking.slots[0].courtNumber}`
                 : "Futsal"}
             </StatusBadge>
+            {booking.seriesId && <StatusBadge color="var(--fg-3)">Weekly</StatusBadge>}
           </div>
           <div style={{ textAlign: "right" }}>
             <span style={{ display: "block", fontFamily: "var(--f-mono)", fontSize: "18px", fontWeight: 600, color: booking.paymentStatus === "PAID" ? "var(--accent)" : "var(--fg)", letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>
@@ -307,7 +334,7 @@ export default function AdminBookingsPage() {
         <div style={{ display: "flex", flexWrap: "wrap", gap: "1.25rem", marginBottom: "0.875rem" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
             <User size={14} style={{ color: "var(--fg-dim)" }} />
-            <span style={{ fontSize: "15px", color: "var(--fg-3)" }}>{booking.user.name}</span>
+            <span style={{ fontSize: "15px", color: "var(--fg-3)" }}>{booking.customerName}</span>
             {customerNoShows > 0 && (
               <span
                 title={`${customerNoShows} no-show${customerNoShows === 1 ? "" : "s"} on record`}
@@ -317,12 +344,14 @@ export default function AdminBookingsPage() {
               </span>
             )}
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
-            <Phone size={14} style={{ color: "var(--fg-dim)" }} />
-            <a href={`tel:${booking.user.phone.replace(/[^\d+]/g, "")}`} className="text-[15px] text-[var(--fg-3)] underline decoration-transparent underline-offset-4 hover:text-[var(--accent)] hover:decoration-current">
-              {booking.user.phone}
-            </a>
-          </div>
+          {booking.customerPhone && (
+            <div style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
+              <Phone size={14} style={{ color: "var(--fg-dim)" }} />
+              <a href={`tel:${booking.customerPhone.replace(/[^\d+]/g, "")}`} className="text-[15px] text-[var(--fg-3)] underline decoration-transparent underline-offset-4 hover:text-[var(--accent)] hover:decoration-current">
+                {booking.customerPhone}
+              </a>
+            </div>
+          )}
           <div style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
             <CalendarDays size={14} style={{ color: "var(--fg-dim)" }} />
             <span style={{ fontSize: "15px", fontWeight: 500, color: "var(--fg-3)" }}>{formatDateLabel(booking.bookingDate)}</span>
@@ -338,7 +367,7 @@ export default function AdminBookingsPage() {
           </div>
 
           {!past && (
-            <div style={{ display: "flex", gap: "0.5rem" }}>
+            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
               {booking.paymentStatus === "PENDING" && canManage ? (
                 <button
                   className="btn btn-primary btn-sm"
@@ -368,6 +397,15 @@ export default function AdminBookingsPage() {
                   style={{ opacity: !canCancel ? 0.4 : 1 }}
                 >
                   {processingId === booking.id ? "Updating..." : canCancel ? "Cancel" : "Inactive"}
+                </button>
+              )}
+              {booking.seriesId && (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => handleCancelSeries(booking)}
+                  disabled={processingId === booking.id}
+                >
+                  Cancel future weeks
                 </button>
               )}
             </div>

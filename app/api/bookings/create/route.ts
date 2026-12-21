@@ -194,6 +194,8 @@ export async function POST(req: Request) {
         const booking = await tx.booking.create({
           data: {
             userId: user.id,
+            customerName: user.name,
+            customerPhone: user.phone,
             bookingType,
             status:
               bookingType === "PRIVATE"
@@ -244,7 +246,7 @@ export async function POST(req: Request) {
     );
 
     let confirmationEmailSent = false;
-    if (result.user.email && emailConfigured()) {
+    if (result.user?.email && emailConfigured()) {
       try {
         await sendEmail(result.user.email, "Your Strike Yard slot is booked", bookingEmail(result), `booking-${result.id}`);
         confirmationEmailSent = true;

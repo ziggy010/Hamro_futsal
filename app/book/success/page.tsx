@@ -306,11 +306,11 @@ export default async function BookingSuccessPage({
                 <div style={{ padding: "1.25rem 1.75rem", borderBottom: "1px solid var(--line)" }}>
                   <RowLabel>Booked for</RowLabel>
                   <p style={{ fontSize: "16px", fontWeight: 600, color: "var(--fg)", marginTop: "0.5rem", letterSpacing: "-0.02em" }}>
-                    {booking.user.name || "Customer"}
+                    {booking.customerName || booking.user?.name || "Customer"}
                   </p>
-                  {booking.user.phone && (
+                  {(booking.customerPhone || booking.user?.phone) && (
                     <p style={{ fontSize: "13px", color: "var(--fg-dim)", marginTop: 2 }}>
-                      {booking.user.phone}
+                      {booking.customerPhone || booking.user?.phone}
                     </p>
                   )}
                 </div>

@@ -8,7 +8,8 @@ type ListBooking = {
   id: string;
   paymentStatus: string;
   status: string;
-  user: { name: string; phone: string };
+  customerName: string;
+  customerPhone: string | null;
   slots: { startHour: number }[];
 };
 
@@ -29,8 +30,8 @@ export function selectAdminBookings<T extends ListBooking>(
   const sortView = query ? "ALL" : view;
   const selected = bookings.filter((booking) => {
     if (query) {
-      return booking.user.name.toLowerCase().includes(query)
-        || booking.user.phone.includes(query)
+      return booking.customerName.toLowerCase().includes(query)
+        || booking.customerPhone?.includes(query)
         || booking.id.toLowerCase().includes(query);
     }
 

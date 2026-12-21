@@ -13,7 +13,7 @@ type Booking = {
   paidAmount: number | null;
   createdAt: string;
   paymentStatus: "PENDING" | "PAID";
-  user: { name: string };
+  customerName: string;
 };
 
 type SalesResponse = {
@@ -193,7 +193,7 @@ export default function AdminSalesPage() {
                       >
                         <div>
                           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.375rem" }}>
-                            <p style={{ fontSize: "14px", fontWeight: 600, color: "var(--fg)" }}>{booking.user.name}</p>
+                            <p style={{ fontSize: "14px", fontWeight: 600, color: "var(--fg)" }}>{booking.customerName}</p>
                             <StatusBadge color={booking.paymentStatus === "PAID" ? "var(--accent)" : "#F4D35E"}>
                               {booking.paymentStatus === "PAID" ? "Paid" : "Pending"}
                             </StatusBadge>

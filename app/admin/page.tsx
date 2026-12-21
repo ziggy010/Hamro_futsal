@@ -17,11 +17,11 @@ type BookingApi = {
     | "CANCELLED"
     | "NO_SHOW";
   bookingDate: string;
+  customerName: string;
   totalPrice: number;
   paidAmount?: number | null;
   createdAt: string;
   paymentStatus: "PENDING" | "PAID";
-  user: { id: string; name: string; phone: string };
   slots: { id: string; startHour: number; endHour: number; price: number }[];
 };
 
@@ -282,7 +282,7 @@ export default function AdminDashboard() {
                               </StatusBadge>
                             </div>
                             <p style={{ fontSize: "12px", color: "var(--fg-dim)", marginTop: 5 }}>
-                              {booking.user.name} &middot; {new Date(booking.bookingDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                              {booking.customerName} &middot; {new Date(booking.bookingDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                             </p>
                           </div>
                           <span style={{ fontFamily: "var(--f-mono)", fontSize: "13px", color: "var(--fg-3)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>

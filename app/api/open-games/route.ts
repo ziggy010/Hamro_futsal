@@ -14,12 +14,8 @@ type OpenGameRecord = {
   booking: {
     id: string;
     bookingDate: Date;
-    user: {
-      id: string;
-      name: string;
-      phone?: string;
-      email?: string | null;
-    };
+    customerName: string;
+    customerPhone?: string | null;
     slots: {
       id: string;
       slotDate: Date;
@@ -61,19 +57,8 @@ export async function GET() {
           select: {
             id: true,
             bookingDate: true,
-            user: {
-              select: isAdmin
-                ? {
-                    id: true,
-                    name: true,
-                    phone: true,
-                    email: true,
-                  }
-                : {
-                    id: true,
-                    name: true,
-                  },
-            },
+            customerName: true,
+            customerPhone: isAdmin,
             slots: {
               select: {
                 id: true,

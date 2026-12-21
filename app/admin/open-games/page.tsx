@@ -17,7 +17,8 @@ type OpenGameApi = {
   booking: {
     id: string;
     bookingDate: string;
-    user: { id: string; name: string; phone: string };
+    customerName: string;
+    customerPhone: string | null;
     slots: { id: string; startHour: number; endHour: number; price: number }[];
   };
   participants: {
@@ -308,7 +309,7 @@ export default function AdminOpenGamesPage() {
                         <span style={{ fontFamily: "var(--f-mono)", fontSize: "11px", color: "var(--fg-dim)", letterSpacing: "0.06em" }}>
                           {formatDate(game.booking.bookingDate)}
                         </span>
-                        <span style={{ fontSize: "11px", color: "var(--fg-dim)" }}>&middot; Host: {game.booking.user.name}</span>
+                        <span style={{ fontSize: "11px", color: "var(--fg-dim)" }}>&middot; Host: {game.booking.customerName}</span>
                       </div>
 
                       {/* Fill info */}
@@ -409,7 +410,7 @@ export default function AdminOpenGamesPage() {
                       <StatusBadge color={statusColor(game.status)}>{statusLabel(game.status)}</StatusBadge>
                     </div>
                     <p style={{ fontSize: "12px", color: "var(--fg-dim)" }}>
-                      Host: {game.booking.user.name} &middot; {formatDate(game.booking.bookingDate)}
+                      Host: {game.booking.customerName} &middot; {formatDate(game.booking.bookingDate)}
                     </p>
                   </div>
                 ))
@@ -454,8 +455,8 @@ export default function AdminOpenGamesPage() {
             {/* Game info rows */}
             <div style={{ padding: "0 1.75rem" }}>
               {[
-                { label: "Host", value: selectedGame.booking.user.name },
-                { label: "Phone", value: selectedGame.booking.user.phone },
+                { label: "Host", value: selectedGame.booking.customerName },
+                { label: "Phone", value: selectedGame.booking.customerPhone || "Not provided" },
                 { label: "Players", value: `${selectedGame.currentPlayers} / ${selectedGame.maxPlayers}` },
                 { label: "Status", value: statusLabel(selectedGame.status) },
                 { label: "Minimum players", value: `${selectedGame.minPlayers}` },

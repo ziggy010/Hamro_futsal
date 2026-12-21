@@ -66,7 +66,7 @@ export async function POST(req: Request) {
     const isAdmin = sessionRole === "admin";
 
     if (!isAdmin) {
-      if (!sessionUser?.email || booking.user.email !== sessionUser.email) {
+      if (!sessionUser?.email || booking.user?.email !== sessionUser.email) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       }
 

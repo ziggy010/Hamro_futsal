@@ -29,20 +29,11 @@ type BookingSlotApi = {
   startHour: number;
   endHour: number;
   price: number;
-  booking: {
-    id: string;
-    bookingType: "PRIVATE" | "OPEN";
-    user: { name: string };
-  };
 };
 
 type SlotBlockApi = {
-  id: string;
-  blockDate: string;
   startHour: number;
   endHour: number;
-  reason: "MAINTENANCE" | "ADMIN_BLOCK" | "PRIVATE_EVENT" | "OTHER";
-  note?: string | null;
 };
 
 /* ── helpers ─────────────────────────────────────────────────────── */

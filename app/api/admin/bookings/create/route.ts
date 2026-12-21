@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../../../../src/lib/prisma";
 import { requireAdmin } from "../../../../../src/lib/require-admin";
 import { getHourlyRate, type ActivityType } from "../../../../../lib/pricing";
 import { getErrorMessage, isUnauthorizedError } from "@/lib/utils/error-message";
-import { parseDateKey } from "@/lib/venue-time";
+import { storedDateKey, venueDateTime } from "@/lib/venue-time";
+import { weeklyBookingDates } from "@/lib/weekly-booking";
 
 type AdminBookingBody = {
   name?: string;
@@ -15,6 +18,7 @@ type AdminBookingBody = {
   courtNumber?: number;
   paymentStatus?: "PENDING" | "PAID";
   paidAmount?: number;
+  repeatWeeks?: number;
 };
 
 export async function POST(req: Request) {
@@ -28,9 +32,13 @@ export async function POST(req: Request) {
     const startHour = Number(body.startHour);
     const endHour = Number(body.endHour);
     const paymentStatus = body.paymentStatus === "PAID" ? "PAID" : "PENDING";
+    const repeatWeeks = body.repeatWeeks ?? 1;
 
     if (paymentStatus === "PAID" && (typeof body.paidAmount !== "number" || !Number.isInteger(body.paidAmount) || body.paidAmount < 0)) {
       return NextResponse.json({ error: "Enter a valid amount collected" }, { status: 400 });
+    }
+    if (paymentStatus === "PAID" && repeatWeeks > 1) {
+      return NextResponse.json({ error: "Record payments for recurring bookings individually" }, { status: 400 });
     }
 
     if (!name || !/^[0-9+\-\s]{7,15}$/.test(phone) || !body.bookingDate) {
@@ -53,17 +61,23 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid slot or court" }, { status: 400 });
     }
 
-    const bookingDate = parseDateKey(body.bookingDate);
-    if (!bookingDate) {
-      return NextResponse.json({ error: "Invalid booking date" }, { status: 400 });
+    let dates: Date[];
+    try {
+      dates = weeklyBookingDates(body.bookingDate, repeatWeeks);
+    } catch {
+      return NextResponse.json({ error: "Choose a valid date and 1 to 52 weeks" }, { status: 400 });
+    }
+    if (repeatWeeks > 1 && venueDateTime(dates[0], startHour) <= new Date()) {
+      return NextResponse.json({ error: "Weekly bookings must start at an upcoming hour" }, { status: 400 });
     }
 
     const hourlyRate = getHourlyRate(activity);
+    const seriesId = repeatWeeks > 1 ? randomUUID() : null;
     const result = await prisma.$transaction(async (tx) => {
       const [existingSlot, existingBlock] = await Promise.all([
         tx.bookingSlot.findFirst({
           where: {
-            slotDate: bookingDate,
+            slotDate: { in: dates },
             activity,
             courtNumber,
             startHour: { lt: endHour },
@@ -72,67 +86,72 @@ export async function POST(req: Request) {
               status: { in: ["PRIVATE_CONFIRMED", "OPEN_PENDING_FILL", "OPEN_CONFIRMED"] },
             },
           },
+          orderBy: { slotDate: "asc" },
         }),
         tx.slotBlock.findFirst({
           where: {
-            blockDate: bookingDate,
+            blockDate: { in: dates },
             activity,
             courtNumber,
             startHour: { lt: endHour },
             endHour: { gt: startHour },
           },
+          orderBy: { blockDate: "asc" },
         }),
       ]);
 
-      if (existingSlot) throw new Error("SLOT_ALREADY_BOOKED");
-      if (existingBlock) throw new Error("BLOCKED_SLOT");
+      if (existingSlot) throw new Error(`SLOT_ALREADY_BOOKED:${storedDateKey(existingSlot.slotDate)}`);
+      if (existingBlock) throw new Error(`BLOCKED_SLOT:${storedDateKey(existingBlock.blockDate)}`);
 
-      let user = await tx.user.findUnique({ where: { phone } });
-      if (!user) {
-        user = await tx.user.create({ data: { name, phone } });
-      } else if (!user.name) {
-        user = await tx.user.update({ where: { id: user.id }, data: { name } });
-      }
-
-      return tx.booking.create({
-        data: {
-          userId: user.id,
-          bookingType: "PRIVATE",
-          status: "PRIVATE_CONFIRMED",
-          bookingDate,
-          playersCount: activity === "PICKLEBALL" ? 4 : 10,
-          paymentStatus,
-          paidAt: paymentStatus === "PAID" ? new Date() : null,
-          paidAmount: paymentStatus === "PAID" ? body.paidAmount : null,
-          totalPrice: hourlyRate,
-          notes: "Created by venue admin",
-          slots: {
-            create: {
-              slotDate: bookingDate,
-              startHour,
-              endHour,
-              price: hourlyRate,
-              activity,
-              courtNumber,
+      const createdIds: string[] = [];
+      for (const bookingDate of dates) {
+        const booking = await tx.booking.create({
+          data: {
+            customerName: name,
+            customerPhone: phone,
+            seriesId,
+            bookingType: "PRIVATE",
+            status: "PRIVATE_CONFIRMED",
+            bookingDate,
+            playersCount: activity === "PICKLEBALL" ? 4 : 10,
+            paymentStatus,
+            paidAt: paymentStatus === "PAID" ? new Date() : null,
+            paidAmount: paymentStatus === "PAID" ? body.paidAmount : null,
+            totalPrice: hourlyRate,
+            notes: seriesId ? "Weekly series created by venue admin" : "Created by venue admin",
+            slots: {
+              create: {
+                slotDate: bookingDate,
+                startHour,
+                endHour,
+                price: hourlyRate,
+                activity,
+                courtNumber,
+              },
             },
           },
-        },
-        include: { user: true, slots: true },
-      });
-    }, { timeout: 15000 });
+          select: { id: true },
+        });
+        createdIds.push(booking.id);
+      }
+      return createdIds;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 60000 });
 
-    return NextResponse.json({ success: true, booking: result }, { status: 201 });
+    return NextResponse.json({ success: true, bookingId: result[0], createdCount: result.length, seriesId }, { status: 201 });
   } catch (error: unknown) {
     if (isUnauthorizedError(error)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const message = error instanceof Error ? error.message : "";
-    if (message === "SLOT_ALREADY_BOOKED") {
-      return NextResponse.json({ error: "This slot has already been booked" }, { status: 409 });
+    if (message.startsWith("SLOT_ALREADY_BOOKED:")) {
+      return NextResponse.json({ error: `Already booked on ${message.split(":")[1]}. No bookings were created.` }, { status: 409 });
     }
-    if (message === "BLOCKED_SLOT") {
-      return NextResponse.json({ error: "This slot is blocked" }, { status: 409 });
+    if (message.startsWith("BLOCKED_SLOT:")) {
+      return NextResponse.json({ error: `Blocked on ${message.split(":")[1]}. No bookings were created.` }, { status: 409 });
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      return NextResponse.json({ error: "A slot changed during booking. Please try again." }, { status: 409 });
     }
 
     console.error("ADMIN_BOOKING_CREATE_ERROR", error);

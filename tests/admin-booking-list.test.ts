@@ -9,7 +9,8 @@ const booking = (id: string, date: string, hour: number, overrides: Record<strin
   createdAt: "2026-12-18T02:00:00.000Z",
   paymentStatus: "PENDING",
   status: "PRIVATE_CONFIRMED",
-  user: { name: id, phone: "9715000404" },
+  customerName: id,
+  customerPhone: "9715000404",
   slots: [{ startHour: hour }],
   ...overrides,
 });

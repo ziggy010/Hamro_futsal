@@ -42,12 +42,7 @@ type ApiOpenGame = {
   booking: {
     id: string;
     bookingDate: string;
-    user: {
-      id: string;
-      name: string;
-      phone: string;
-      email?: string | null;
-    };
+    customerName: string;
     slots: ApiSlot[];
   };
 };
@@ -184,7 +179,7 @@ export default function GamesPage() {
             time: formatSlotRange(game.booking.slots),
             currentPlayers: game.currentPlayers,
             maxPlayers: game.maxPlayers,
-            host: game.booking.user.name,
+            host: game.booking.customerName,
             participants: game.participants.map((p) => p.user.name),
             spotsLeft,
             note:

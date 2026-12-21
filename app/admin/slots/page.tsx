@@ -8,6 +8,7 @@ import StatePanel from "@/components/ui/state-panel";
 import { getHourlyRate, type ActivityType } from "@/lib/pricing";
 import { getErrorMessage } from "@/lib/utils/error-message";
 import { venueDateKey, venueDateTime } from "@/lib/venue-time";
+import { weeklyBookingEndLabel } from "@/lib/weekly-booking";
 
 type BookingSlotApi = {
   id: string;
@@ -17,7 +18,8 @@ type BookingSlotApi = {
   price: number;
   booking: {
     id: string;
-    user: { name: string; phone: string | null };
+    customerName: string;
+    customerPhone: string | null;
   };
 };
 
@@ -106,6 +108,7 @@ export default function AdminSlotsPage() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [paymentStatus, setPaymentStatus] = useState<"PENDING" | "PAID">("PENDING");
   const [paidAmount, setPaidAmount] = useState("");
+  const [repeatWeeks, setRepeatWeeks] = useState(1);
   const hourlyRate = getHourlyRate(activity);
 
   const weekDates = useMemo(() => Array.from({ length: 7 }).map((_, i) => addDays(weekStart, i)), [weekStart]);
@@ -164,8 +167,8 @@ export default function AdminSlotsPage() {
             endHour: hour + 1,
             price: bookingSlot.price,
             status: "booked",
-            customer: bookingSlot.booking.user.name,
-            customerPhone: bookingSlot.booking.user.phone,
+            customer: bookingSlot.booking.customerName,
+            customerPhone: bookingSlot.booking.customerPhone,
             bookingId: bookingSlot.booking.id,
           });
         } else if (blockedSlot) {
@@ -235,6 +238,7 @@ export default function AdminSlotsPage() {
     setCustomerPhone("");
     setPaymentStatus("PENDING");
     setPaidAmount(String(hourlyRate));
+    setRepeatWeeks(1);
     setActionError("");
   };
 
@@ -257,11 +261,14 @@ export default function AdminSlotsPage() {
           courtNumber,
           paymentStatus,
           paidAmount: paymentStatus === "PAID" ? Number(paidAmount) : undefined,
+          repeatWeeks,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Failed to create booking");
-      setActionMessage(`Booked ${bookingSlot.time} for ${customerName.trim()}.`);
+      setActionMessage(repeatWeeks > 1
+        ? `Booked ${repeatWeeks} weekly ${bookingSlot.time} slots for ${customerName.trim()}.`
+        : `Booked ${bookingSlot.time} for ${customerName.trim()}.`);
       setBookingSlot(null);
       await Promise.all([fetchSlots(), fetchBookingCounts()]);
     } catch (err: unknown) {
@@ -664,7 +671,7 @@ export default function AdminSlotsPage() {
 
       {bookingSlot && (
         <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center sm:p-6" onMouseDown={(event) => { if (event.currentTarget === event.target) setBookingSlot(null); }}>
-          <div role="dialog" aria-modal="true" aria-labelledby="admin-booking-title" className="w-full max-w-lg rounded-[26px] border border-white/10 bg-[#10161D] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.55)] sm:p-7">
+          <div role="dialog" aria-modal="true" aria-labelledby="admin-booking-title" className="max-h-[calc(100dvh-1.5rem)] w-full max-w-lg overflow-y-auto rounded-[26px] border border-white/10 bg-[#10161D] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.55)] sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <span className="eyebrow">Venue booking</span>
@@ -690,6 +697,33 @@ export default function AdminSlotsPage() {
                 Phone number
                 <input type="tel" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} placeholder="98XXXXXXXX" className="rounded-[14px] border border-white/10 bg-white/[0.035] px-4 py-3 text-white outline-none transition focus:border-[#B8FF3B]" />
               </label>
+              {bookingSlot.status !== "past" && (
+                <div>
+                  <span className="text-sm text-[#AAB4C3]">Schedule</span>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <button type="button" aria-pressed={repeatWeeks === 1} onClick={() => setRepeatWeeks(1)} className={`rounded-[14px] border px-4 py-3 text-sm transition ${repeatWeeks === 1 ? "border-[#B8FF3B] bg-[#B8FF3B]/10 text-[#B8FF3B]" : "border-white/10 text-[#94A3B8]"}`}>
+                      One time
+                    </button>
+                    <button type="button" aria-pressed={repeatWeeks > 1} onClick={() => { setRepeatWeeks(12); setPaymentStatus("PENDING"); }} className={`rounded-[14px] border px-4 py-3 text-sm transition ${repeatWeeks > 1 ? "border-[#B8FF3B] bg-[#B8FF3B]/10 text-[#B8FF3B]" : "border-white/10 text-[#94A3B8]"}`}>
+                      Every week
+                    </button>
+                  </div>
+                  {repeatWeeks > 1 && (
+                    <div className="mt-3 rounded-[14px] border border-white/10 bg-white/[0.025] p-3">
+                      <label className="flex items-center justify-between gap-3 text-sm text-[#AAB4C3]">
+                        Number of weeks
+                        <select value={repeatWeeks} onChange={(event) => setRepeatWeeks(Number(event.target.value))} className="rounded-lg border border-white/10 bg-[#10161D] px-3 py-2 text-white outline-none focus:border-[#B8FF3B]">
+                          {[4, 8, 12, 26, 52].map((weeks) => <option key={weeks} value={weeks}>{weeks} weeks</option>)}
+                        </select>
+                      </label>
+                      <p className="mt-2 text-xs leading-5 text-[#94A3B8]">
+                        Same court and time through {weeklyBookingEndLabel(targetDate, repeatWeeks)}. Each visit is a separate booking; payments are recorded individually. The series ends after {repeatWeeks} weeks.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+              {repeatWeeks === 1 ? (
               <div>
                 <span className="text-sm text-[#AAB4C3]">Payment</span>
                 <div className="mt-2 grid grid-cols-2 gap-2">
@@ -700,7 +734,8 @@ export default function AdminSlotsPage() {
                   ))}
                 </div>
               </div>
-              {paymentStatus === "PAID" && (
+              ) : null}
+              {repeatWeeks === 1 && paymentStatus === "PAID" && (
                 <label className="grid gap-2 text-sm text-[#AAB4C3]">
                   Amount collected (NPR)
                   <input
@@ -719,8 +754,9 @@ export default function AdminSlotsPage() {
 
             <div className="mt-6 flex items-center justify-between gap-4 border-t border-white/10 pt-5">
               <div>
-                <span className="block text-[10px] uppercase tracking-[0.14em] text-[#8190A3]">Total</span>
+                <span className="block text-[10px] uppercase tracking-[0.14em] text-[#8190A3]">{repeatWeeks > 1 ? "Per visit" : "Total"}</span>
                 <strong className="mt-1 block text-xl text-white">NPR {hourlyRate.toLocaleString()}</strong>
+                {repeatWeeks > 1 && <span className="mt-1 block text-xs text-[#94A3B8]">{repeatWeeks} visits · NPR {(hourlyRate * repeatWeeks).toLocaleString()} scheduled</span>}
               </div>
               <button
                 type="button"
@@ -728,7 +764,7 @@ export default function AdminSlotsPage() {
                 onClick={handleAdminBooking}
                 disabled={!customerName.trim() || !customerPhone.trim() || (paymentStatus === "PAID" && (paidAmount.trim() === "" || !Number.isInteger(Number(paidAmount)) || Number(paidAmount) < 0)) || processingKey.endsWith("-book")}
               >
-                {processingKey.endsWith("-book") ? "Booking..." : "Confirm booking"}
+                {processingKey.endsWith("-book") ? "Booking..." : repeatWeeks > 1 ? `Book ${repeatWeeks} weeks` : "Confirm booking"}
               </button>
             </div>
           </div>
