@@ -43,10 +43,10 @@ function groupSeries(bookings: SeriesBooking[]) {
     visits,
     upcoming: visits.filter((visit) => visit.status !== "CANCELLED" && visit.slots.length > 0 && venueDateTime(visit.bookingDate, visit.slots[0].startHour) > now),
   })).sort((a, b) => {
-    if (Boolean(a.upcoming.length) !== Boolean(b.upcoming.length)) return a.upcoming.length ? -1 : 1;
-    return a.upcoming.length && b.upcoming.length
-      ? a.upcoming[0].bookingDate.localeCompare(b.upcoming[0].bookingDate)
-      : b.visits[b.visits.length - 1].bookingDate.localeCompare(a.visits[a.visits.length - 1].bookingDate);
+    const timeDifference = (a.visits[0].slots[0]?.startHour ?? 24) - (b.visits[0].slots[0]?.startHour ?? 24);
+    if (timeDifference) return timeDifference;
+    const dateDifference = a.visits[0].bookingDate.localeCompare(b.visits[0].bookingDate);
+    return dateDifference || a.visits[0].customerName.localeCompare(b.visits[0].customerName);
   });
 }
 
@@ -113,7 +113,7 @@ export default function RegularBookings() {
         <div>
           <span className="eyebrow">Weekly schedule</span>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Regular bookings</h2>
-          <p className="mt-2 text-sm text-[var(--fg-3)]">Each customer&apos;s weekly visits, together in one place.</p>
+          <p className="mt-2 text-sm text-[var(--fg-3)]">Each customer&apos;s weekly visits, ordered from morning to night.</p>
         </div>
         <button type="button" onClick={() => void refresh()} className="btn btn-ghost btn-sm min-h-11">Refresh</button>
       </div>
