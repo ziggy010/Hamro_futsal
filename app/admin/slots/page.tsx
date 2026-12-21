@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { addDays, format } from "date-fns";
 import { useRouter } from "next/navigation";
 import { Phone } from "lucide-react";
+import RegularBookings from "@/components/admin/regular-bookings";
 import StatePanel from "@/components/ui/state-panel";
 import { getHourlyRate, type ActivityType } from "@/lib/pricing";
 import { getErrorMessage } from "@/lib/utils/error-message";
@@ -109,6 +110,7 @@ export default function AdminSlotsPage() {
   const [paymentStatus, setPaymentStatus] = useState<"PENDING" | "PAID">("PENDING");
   const [paidAmount, setPaidAmount] = useState("");
   const [repeatWeeks, setRepeatWeeks] = useState(1);
+  const [view, setView] = useState<"schedule" | "regular">("schedule");
   const hourlyRate = getHourlyRate(activity);
 
   const weekDates = useMemo(() => Array.from({ length: 7 }).map((_, i) => addDays(weekStart, i)), [weekStart]);
@@ -353,6 +355,14 @@ export default function AdminSlotsPage() {
         <p className="hidden sm:block" style={{ marginTop: "1rem", fontSize: "16px", lineHeight: 1.7, color: "var(--fg-3)", maxWidth: "52ch" }}>
           Manage futsal and both pickleball courts, create customer bookings, or block unavailable time.
         </p>
+
+        <div className="mt-6 grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-white/[0.025] p-1.5 sm:mt-8 sm:max-w-md" aria-label="Slots views">
+          <button type="button" aria-pressed={view === "schedule"} onClick={() => setView("schedule")} className={`min-h-11 rounded-xl px-3 text-sm font-medium transition ${view === "schedule" ? "bg-[#B8FF3B] text-black" : "text-[#94A3B8] hover:text-white"}`}>Daily schedule</button>
+          <button type="button" aria-pressed={view === "regular"} onClick={() => { setBookingSlot(null); setView("regular"); }} className={`min-h-11 rounded-xl px-3 text-sm font-medium transition ${view === "regular" ? "bg-[#B8FF3B] text-black" : "text-[#94A3B8] hover:text-white"}`}>Regular bookings</button>
+        </div>
+
+        {view === "regular" && <RegularBookings />}
+        <div hidden={view !== "schedule"}>
 
         <div className="mt-6 sm:mt-8 sm:rounded-[20px] sm:border sm:border-white/10 sm:bg-white/[0.025] sm:p-4">
           <span className="eyebrow">Activity and court</span>
@@ -666,7 +676,7 @@ export default function AdminSlotsPage() {
             </p>
           </div>
         </div>
-
+        </div>
       </section>
 
       {bookingSlot && (
