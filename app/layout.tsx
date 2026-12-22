@@ -12,7 +12,7 @@ import Providers from "./providers";
 import WebVitals from "@/components/layout/web-vitals";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://strikeyard.vercel.app"),
+  metadataBase: new URL("https://www.strikeyard.com.np"),
   title: "Strike Yard",
   description:
     "Book your game at Strike Yard in Bhaktapur-10, Bhaktapur. Simple, fast, and built for players.",

@@ -2,7 +2,7 @@
 
 Booking platform for Strike Yard's futsal and pickleball courts, built with Next.js, NextAuth, Prisma, and PostgreSQL.
 
-Production: [https://strikeyard.vercel.app](https://strikeyard.vercel.app)
+Production: [https://www.strikeyard.com.np](https://www.strikeyard.com.np)
 
 The app supports:
 - public futsal booking for 1 or 2 continuous hours
@@ -64,16 +64,16 @@ Required for production auth:
 Recommended for deployed auth:
 
 - `AUTH_URL`
-  Public base URL of the deployed app. Production value: `https://strikeyard.vercel.app`
+  Public base URL of the deployed app. Production value: `https://www.strikeyard.com.np`
 
 Required for new signups and booking confirmation email:
 
 - `RESEND_API_KEY`
   Server-side API key from Resend. Never use a `NEXT_PUBLIC_` prefix.
 - `EMAIL_FROM`
-  Sender on a domain verified in Resend, for example `Strike Yard <bookings@your-domain.com>`.
+  Sender on a domain verified in Resend, for example `Strike Yard <bookings@strikeyard.com.np>`.
 
-The `vercel.app` subdomain and a Gmail address are not sender domains you control. Verify your own domain with Resend, set `EMAIL_FROM` to an address on it, then set `EMAIL_VERIFICATION_ENABLED=true`. Until then, leave the flag false: signup works without verification and booking confirmation email is skipped for known public-mail senders. If verification is enabled without email configuration, new signup fails closed with a 503. Booking succeeds even if a configured confirmation email fails, with the failure logged separately.
+The `vercel.app` subdomain and a Gmail address are not sender domains you control. Verify `strikeyard.com.np` with Resend, set `EMAIL_FROM` to an address on it, then set `EMAIL_VERIFICATION_ENABLED=true` only after a live test succeeds. Until then, leave the flag false: signup works without verification and booking confirmation email is skipped for known public-mail senders. If verification is enabled without email configuration, new signup fails closed with a 503. Booking succeeds even if a configured confirmation email fails, with the failure logged separately.
 
 An example file is included at [.env.example](/Users/risabtajale/futsal-booking/.env.example).
 
@@ -180,7 +180,7 @@ Before deploying, make sure:
 
 - production database env vars are set
 - `AUTH_SECRET` is set
-- `AUTH_URL` is exactly `https://strikeyard.vercel.app`
+- `AUTH_URL` is exactly `https://www.strikeyard.com.np`
 - admin credentials are configured
 - `npm run build` passes locally
 - the `20261125090000_email_verification_and_limits` migration is deployed (existing password accounts are backfilled as verified)

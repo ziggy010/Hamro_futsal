@@ -8,7 +8,7 @@ test("public Gmail address cannot be treated as a configured Resend sender", () 
   const oldUrl = process.env.AUTH_URL;
   process.env.RESEND_API_KEY = "test-key";
   process.env.EMAIL_FROM = "strikeyard01@gmail.com";
-  process.env.AUTH_URL = "https://strikeyard.vercel.app";
+  process.env.AUTH_URL = "https://www.strikeyard.com.np";
   try {
     assert.equal(emailConfigured(), false);
     process.env.EMAIL_FROM = "Strike Yard <bookings@strikeyard.com.np>";
