@@ -13,7 +13,7 @@ export default auth((req) => {
     (pathname === "/games" || pathname === "/admin/open-games")
   ) {
     return NextResponse.redirect(
-      new URL(pathname.startsWith("/admin") ? "/admin" : "/book", req.nextUrl.origin),
+      new URL(pathname.startsWith("/admin") ? "/admin/bookings" : "/book", req.nextUrl.origin),
     );
   }
 

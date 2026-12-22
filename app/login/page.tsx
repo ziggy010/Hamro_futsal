@@ -60,7 +60,7 @@ function LoginPageContent() {
 
       const session = await getSession();
       const isAdmin = (session?.user as { role?: string } | undefined)?.role === "admin";
-      router.replace(callbackUrl || (isAdmin ? "/admin" : "/"));
+      router.replace(callbackUrl || (isAdmin ? "/admin/bookings" : "/"));
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Something went wrong."));
     } finally {

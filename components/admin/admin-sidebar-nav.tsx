@@ -6,7 +6,6 @@ import { useEffect } from "react";
 import { prefetchAdminData } from "@/lib/use-admin-data";
 import {
   CalendarClock,
-  LayoutDashboard,
   ReceiptText,
   ShieldCheck,
   Tag,
@@ -14,13 +13,6 @@ import {
 } from "lucide-react";
 
 const adminLinks = [
-  {
-    title: "Dashboard",
-    description: "Venue pulse and watchlist",
-    href: "/admin",
-    data: "/api/bookings",
-    icon: LayoutDashboard,
-  },
   {
     title: "Bookings",
     description: "Reservations and payments",
@@ -82,7 +74,7 @@ export default function AdminSidebarNav({ mobile = false }: Props) {
         className="fixed inset-x-0 bottom-0 z-[70] border-t border-white/10 bg-[#070B0F] shadow-[0_-18px_50px_rgba(0,0,0,0.34)] xl:hidden"
         style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
       >
-        <div className="mx-auto grid max-w-xl grid-cols-6 gap-0.5 px-1.5 pt-2">
+        <div className="mx-auto grid max-w-lg grid-cols-5 gap-1 px-2 pt-2">
           {adminLinks.map((link) => {
             const active = pathname === link.href;
             return (
