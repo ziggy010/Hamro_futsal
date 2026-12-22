@@ -159,6 +159,7 @@ function LoginPageContent() {
               {verification && <p role="status" className="rounded-xl border border-white/10 p-3 text-sm text-[var(--fg-3)]">
                 {verification === "success" ? "Email verified. You can sign in now." :
                   verification === "sent" ? "Check your email and open the verification link before signing in." :
+                  verification === "used" ? "This link has already been used. If you verified your email, sign in below." :
                   verification === "expired" ? "Verification link expired. Sign up again with the same email to receive a new link." :
                   "Could not verify that link. Please request a new one by signing up again."}
               </p>}

@@ -12,7 +12,11 @@ export async function GET(req: Request) {
   const tokenHash = createHash("sha256").update(token).digest("hex");
   try {
     const record = await prisma.emailVerificationToken.findUnique({ where: { tokenHash } });
-    if (!record || record.expiresAt < new Date()) {
+    if (!record) {
+      // Tokens are deleted once used, so a missing token is almost always a
+      // second tap on a link that already verified the account.
+      destination.searchParams.set("verification", "used");
+    } else if (record.expiresAt < new Date()) {
       destination.searchParams.set("verification", "expired");
     } else {
       await prisma.$transaction([
