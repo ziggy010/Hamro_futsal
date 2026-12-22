@@ -21,21 +21,32 @@ test("public Gmail address cannot be treated as a configured Resend sender", () 
 });
 
 test("verification message includes expiring action and escapes URL markup", () => {
-  const html = verificationEmail('https://example.com/verify?token="bad"');
+  const { html, text } = verificationEmail('https://example.com/verify?token="bad"');
   assert.match(html, /24 hours/);
+  assert.match(text, /https:\/\/example\.com\/verify/);
   assert.match(html, /&quot;bad&quot;/);
   assert.doesNotMatch(html, /token="bad"/);
 });
 
-test("confirmation lists activity, court, slot, payment and directions", () => {
-  const html = bookingEmail({
-    id: "booking-123",
-    bookingDate: new Date("2026-11-26T06:00:00.000Z"),
-    totalPrice: 800,
-    slots: [{ startHour: 9, endHour: 10, activity: "PICKLEBALL", courtNumber: 2 }],
+test("confirmation lists activity, court, venue date, time range, payment and directions", () => {
+  const { html, text } = bookingEmail({
+    id: "cmbooking00ab12cd34",
+    // Stored as UTC midnight of the venue day.
+    bookingDate: new Date("2026-11-26T00:00:00.000Z"),
+    totalPrice: 1600,
+    user: { name: "Aarav <script> Shrestha" },
+    slots: [
+      { startHour: 20, endHour: 21, activity: "PICKLEBALL", courtNumber: 2 },
+      { startHour: 19, endHour: 20, activity: "PICKLEBALL", courtNumber: 2 },
+    ],
   });
   assert.match(html, /Pickleball · Court 2/);
-  assert.match(html, /9:00–10:00/);
-  assert.match(html, /NPR 800/);
-  assert.match(html, /maps.app.goo.gl/);
+  assert.match(html, /Thursday, 26 November 2026/);
+  assert.match(html, /7:00 PM – 9:00 PM/);
+  assert.match(html, /2 hours/);
+  assert.match(html, /NPR 1,600/);
+  assert.match(html, /maps\.app\.goo\.gl/);
+  assert.match(html, /You're booked, Aarav\./);
+  assert.doesNotMatch(html, /<script>/);
+  assert.match(text, /7:00 PM – 9:00 PM/);
 });
