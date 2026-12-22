@@ -15,11 +15,13 @@ export async function GET(req: Request) {
     const { start, end } = venueDayRange(targetDate);
 
     const bookings = await prisma.booking.findMany({
+      // Games played today, plus anything paid today (e.g. a later game paid
+      // in advance). Future games aren't due yet, so they never count as pending.
       where: {
-        createdAt: {
-          gte: start,
-          lt: end,
-        },
+        OR: [
+          { bookingDate: { gte: start, lt: end } },
+          { paidAt: { gte: start, lt: end } },
+        ],
         status: {
           in: ["PRIVATE_CONFIRMED", "OPEN_CONFIRMED", "OPEN_PENDING_FILL"],
         },
@@ -35,8 +37,9 @@ export async function GET(req: Request) {
     });
 
     type BookingItem = (typeof bookings)[number];
+    const playedToday = (b: BookingItem) => b.bookingDate >= start && b.bookingDate < end;
 
-    const totalRevenue = bookings.reduce(
+    const totalRevenue = bookings.filter(playedToday).reduce(
       (sum: number, b: BookingItem) => sum + b.totalPrice,
       0,
     );
@@ -49,7 +52,7 @@ export async function GET(req: Request) {
       );
 
     const pendingRevenue = bookings
-      .filter((b: BookingItem) => b.paymentStatus === "PENDING")
+      .filter((b: BookingItem) => b.paymentStatus === "PENDING" && playedToday(b))
       .reduce((sum: number, b: BookingItem) => sum + b.totalPrice, 0);
 
     const privateRevenue = bookings

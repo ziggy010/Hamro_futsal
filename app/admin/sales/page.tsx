@@ -6,15 +6,33 @@ import Link from "next/link";
 import StatePanel from "@/components/ui/state-panel";
 import SalesInsights from "@/components/admin/sales-insights";
 import ExportBookings from "@/components/admin/export-bookings";
+import { storedDateKey, venueDateKey } from "@/lib/venue-time";
 
 type Booking = {
   id: string;
   totalPrice: number;
   paidAmount: number | null;
   createdAt: string;
+  bookingDate: string;
   paymentStatus: "PENDING" | "PAID";
   customerName: string;
+  slots: { startHour: number; endHour: number }[];
 };
+
+function hourLabel(hour: number) {
+  return `${hour % 12 === 0 ? 12 : hour % 12} ${hour >= 12 && hour < 24 ? "PM" : "AM"}`;
+}
+
+/** "7 PM – 9 PM", with the day when the game isn't today. */
+function gameTime(booking: Booking) {
+  const hours = booking.slots.map((s) => [s.startHour, s.endHour]).flat();
+  const time = hours.length ? `${hourLabel(Math.min(...hours))} – ${hourLabel(Math.max(...hours))}` : "";
+  const day = storedDateKey(booking.bookingDate);
+  const today = venueDateKey();
+  if (day === today) return time;
+  const label = new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  return `${label} · ${time} · ${day > today ? "paid in advance" : "paid today"}`;
+}
 
 type SalesResponse = {
   success: boolean;
@@ -151,7 +169,7 @@ export default function AdminSalesPage() {
                   <div>
                     <span className="eyebrow">Booking ledger</span>
                     <p style={{ fontSize: "18px", fontWeight: 600, color: "var(--fg)", letterSpacing: "-0.03em", marginTop: "0.375rem" }}>
-                      Today&apos;s revenue activity
+                      Today&apos;s games and payments
                     </p>
                   </div>
                   <span style={{ fontFamily: "var(--f-mono)", fontSize: "28px", fontWeight: 600, letterSpacing: "-0.04em", color: "var(--fg-dim)", lineHeight: 1 }}>
@@ -163,8 +181,8 @@ export default function AdminSalesPage() {
                   {data.bookings.length === 0 ? (
                     <div style={{ padding: "2rem 0" }}>
                       <StatePanel
-                        title="No sales recorded for today"
-                        text="As bookings are created for today, they'll appear here with payment status and amount."
+                        title="No games today yet"
+                        text="Today's games and any payments taken today appear here with their payment status."
                         className="rounded-[20px] p-5 shadow-none"
                       />
                     </div>
@@ -182,7 +200,7 @@ export default function AdminSalesPage() {
                             </StatusBadge>
                           </div>
                           <p style={{ fontSize: "12px", color: "var(--fg-dim)" }}>
-                            {new Date(booking.createdAt).toLocaleTimeString()}
+                            {gameTime(booking)}
                           </p>
                         </div>
                         <div style={{ textAlign: "right" }}>
