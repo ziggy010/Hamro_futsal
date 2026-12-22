@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { Suspense } from "react";
 import "./globals.css";
 import AmbientBackdrop from "@/components/layout/ambient-backdrop";
@@ -35,11 +35,18 @@ export const viewport: Viewport = {
   themeColor: "#0B0F14",
 };
 
-// Self-hosted by next/font: no request to Google at runtime, no layout shift.
-const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+// Font files live in app/fonts (Latin variable fonts, OFL licensed) so the
+// build never has to download them from Google Fonts; a failed download there
+// broke a production deploy.
+const geist = localFont({
+  src: "./fonts/geist-latin.woff2",
+  weight: "100 900",
+  variable: "--font-geist",
+  display: "swap",
+});
+const jetbrainsMono = localFont({
+  src: "./fonts/jetbrains-mono-latin.woff2",
+  weight: "400 600",
   variable: "--font-jetbrains-mono",
   display: "swap",
 });
