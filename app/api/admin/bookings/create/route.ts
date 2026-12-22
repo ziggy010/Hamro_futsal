@@ -20,6 +20,7 @@ type AdminBookingBody = {
   paymentStatus?: "PENDING" | "PAID";
   paidAmount?: number;
   repeatWeeks?: number;
+  customerId?: string;
 };
 
 export async function POST(req: Request) {
@@ -72,6 +73,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Weekly bookings must start at an upcoming hour" }, { status: 400 });
     }
 
+    // Attach the booking to a saved customer: the one picked from the
+    // suggestions, otherwise whoever has exactly this phone number.
+    const customer = await prisma.user.findFirst({
+      where: body.customerId ? { id: body.customerId, role: "USER" } : { phone, role: "USER" },
+      select: { id: true },
+    });
+    if (body.customerId && !customer) {
+      return NextResponse.json({ error: "That customer no longer exists" }, { status: 400 });
+    }
+
     const hourlyRate = priceForHour(await getPriceSettings(), activity, startHour);
     const seriesId = repeatWeeks > 1 ? randomUUID() : null;
     const result = await prisma.$transaction(async (tx) => {
@@ -108,6 +119,7 @@ export async function POST(req: Request) {
       for (const bookingDate of dates) {
         const booking = await tx.booking.create({
           data: {
+            userId: customer?.id ?? null,
             customerName: name,
             customerPhone: phone,
             seriesId,

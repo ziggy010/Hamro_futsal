@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../src/lib/prisma";
 import { requireAdmin } from "../../../../src/lib/require-admin";
+import { Prisma } from "@prisma/client";
 import {
   getErrorMessage,
   isUnauthorizedError,
 } from "@/lib/utils/error-message";
+import { parseCustomerInput } from "@/lib/customer-input";
 
 const countedStatuses = [
   "PRIVATE_CONFIRMED",
@@ -122,5 +124,41 @@ export async function GET() {
       },
       { status: 500 },
     );
+  }
+}
+
+/** Adds a customer without a password; signing up later with the same phone or email claims it. */
+export async function POST(req: Request) {
+  try {
+    await requireAdmin();
+    const parsed = parseCustomerInput(await req.json().catch(() => null));
+    if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+    const { name, phone, email } = parsed.value;
+
+    const existing = await prisma.user.findFirst({
+      where: { OR: [{ phone }, ...(email ? [{ email }] : [])] },
+      select: { phone: true, name: true },
+    });
+    if (existing) {
+      return NextResponse.json(
+        { error: existing.phone === phone ? `${existing.name} already uses this phone number` : "Another account already uses this email" },
+        { status: 409 },
+      );
+    }
+
+    // Link earlier walk-in bookings made with this phone, so their history shows.
+    const customer = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({ data: { name, phone, email }, select: { id: true, name: true } });
+      await tx.booking.updateMany({ where: { userId: null, customerPhone: phone }, data: { userId: user.id } });
+      return user;
+    });
+    return NextResponse.json({ success: true, customer }, { status: 201 });
+  } catch (error: unknown) {
+    if (isUnauthorizedError(error)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return NextResponse.json({ error: "That phone or email is already in use" }, { status: 409 });
+    }
+    console.error("CUSTOMER_CREATE_ERROR", error);
+    return NextResponse.json({ error: "Failed to add customer" }, { status: 500 });
   }
 }

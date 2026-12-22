@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useAdminData } from "@/lib/use-admin-data";
+import { prefetchAdminData, useAdminData } from "@/lib/use-admin-data";
+import CustomerNameField from "@/components/admin/customer-name-field";
 import { addDays, format } from "date-fns";
 import { useRouter } from "next/navigation";
 import { Phone } from "lucide-react";
@@ -112,6 +113,7 @@ export default function AdminSlotsPage() {
   const [bookingSlot, setBookingSlot] = useState<SlotRow | null>(null);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerId, setCustomerId] = useState<string | null>(null);
   const [paymentStatus, setPaymentStatus] = useState<"PENDING" | "PAID">("PENDING");
   const [paidAmount, setPaidAmount] = useState("");
   const [repeatWeeks, setRepeatWeeks] = useState(1);
@@ -210,6 +212,8 @@ export default function AdminSlotsPage() {
     setBookingSlot(slot);
     setCustomerName("");
     setCustomerPhone("");
+    setCustomerId(null);
+    prefetchAdminData("/api/admin/customers/directory");
     setPaymentStatus("PENDING");
     setPaidAmount(String(slot.price));
     setRepeatWeeks(1);
@@ -228,6 +232,7 @@ export default function AdminSlotsPage() {
         body: JSON.stringify({
           name: customerName,
           phone: customerPhone,
+          customerId: customerId ?? undefined,
           bookingDate: targetDate,
           startHour: bookingSlot.startHour,
           endHour: bookingSlot.endHour,
@@ -699,11 +704,22 @@ export default function AdminSlotsPage() {
             <div className="mt-6 grid gap-4">
               <label className="grid gap-2 text-sm text-[#AAB4C3]">
                 Customer name
-                <input autoFocus value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Full name" className="rounded-[14px] border border-white/10 bg-white/[0.035] px-4 py-3 text-white outline-none transition focus:border-[#B8FF3B]" />
+                <CustomerNameField
+                  value={customerName}
+                  onChange={(value) => {
+                    setCustomerName(value);
+                    setCustomerId(null);
+                  }}
+                  onPick={(entry) => {
+                    setCustomerName(entry.name);
+                    setCustomerPhone(entry.phone);
+                    setCustomerId(entry.id);
+                  }}
+                />
               </label>
               <label className="grid gap-2 text-sm text-[#AAB4C3]">
                 Phone number
-                <input type="tel" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} placeholder="98XXXXXXXX" className="rounded-[14px] border border-white/10 bg-white/[0.035] px-4 py-3 text-white outline-none transition focus:border-[#B8FF3B]" />
+                <input type="tel" value={customerPhone} onChange={(event) => { setCustomerPhone(event.target.value); setCustomerId(null); }} placeholder="98XXXXXXXX" className="rounded-[14px] border border-white/10 bg-white/[0.035] px-4 py-3 text-white outline-none transition focus:border-[#B8FF3B]" />
               </label>
               {bookingSlot.status !== "past" && (
                 <div>

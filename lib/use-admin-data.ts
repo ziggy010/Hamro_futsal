@@ -46,6 +46,11 @@ export function prefetchAdminData(url: string) {
   if (entry?.data === undefined && !entry?.promise) void load(url);
 }
 
+/** Refetch a URL that's already cached (after a change elsewhere made it stale). */
+export function reloadAdminData(url: string) {
+  if (store.has(url)) void load(url);
+}
+
 export function useAdminData<T>(url: string) {
   const subscribe = useCallback(
     (listener: () => void) => {
