@@ -13,27 +13,6 @@ export function emailConfigured() {
     !["gmail.com", "yahoo.com", "outlook.com", "hotmail.com"].includes(sender));
 }
 
-export type BatchEmail = { to: string; subject: string; message: EmailMessage };
-
-/** Sends up to 100 emails in one Resend request (avoids its per-second limit). */
-export async function sendEmailBatch(emails: BatchEmail[], idempotencyKey?: string) {
-  if (!emailConfigured()) throw new Error("EMAIL_NOT_CONFIGURED");
-  if (emails.length === 0) return;
-  if (emails.length > 100) throw new Error("EMAIL_BATCH_TOO_LARGE");
-  const response = await fetch("https://api.resend.com/emails/batch", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
-    },
-    body: JSON.stringify(emails.map(({ to, subject, message }) => ({
-      from: process.env.EMAIL_FROM, to: [to], subject, html: message.html, text: message.text,
-    }))),
-  });
-  if (!response.ok) throw new Error(`EMAIL_SEND_FAILED_${response.status}`);
-}
-
 export async function sendEmail(to: string, subject: string, message: EmailMessage, idempotencyKey?: string) {
   if (!emailConfigured()) throw new Error("EMAIL_NOT_CONFIGURED");
   const response = await fetch("https://api.resend.com/emails", {
@@ -344,52 +323,6 @@ export function bookingEmail(booking: BookingEmailInput): EmailMessage {
     "Arrive 10 minutes early. Cancel from your account up to 5 hours before the game.",
     "",
     `Strike Yard · Bhaktapur-10, Bhaktapur · ${CONTACT_PHONE}`,
-  ].join("\n");
-  return { html, text };
-}
-
-/* ── Game reminder (sent the evening before) ────────────────────────── */
-
-export function reminderEmail(booking: BookingEmailInput): EmailMessage {
-  const d = bookingDetails(booking);
-  const firstName = booking.user?.name?.trim().split(/\s+/)[0];
-  const html = layout({
-    preheader: `Tomorrow: ${d.game}, ${d.time} at Strike Yard.`,
-    heroImage: "/email/hero-pitch.jpg",
-    heroAlt: "Football and boot on a floodlit pitch at night",
-    body: `
-      ${eyebrow("Game tomorrow")}
-      ${title(`See you tomorrow${firstName ? `, ${escapeHtml(firstName)}` : ""}.`)}
-      <p style="margin:0 0 24px;">A quick reminder of your booking at Strike Yard.</p>
-
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="sy-panel" bgcolor="${COLORS.panel}" style="background:${COLORS.panel};border:1px solid ${COLORS.line};border-radius:16px;">
-        <tr><td style="padding:22px 24px;">
-          <div class="sy-muted" style="font-size:12px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:${COLORS.muted};">${escapeHtml(d.label)}</div>
-          <div class="sy-text" style="font-size:24px;font-weight:700;letter-spacing:-0.01em;color:${COLORS.text};padding-top:6px;">${escapeHtml(d.time)}</div>
-          <div class="sy-body" style="font-size:15px;color:${COLORS.body};padding-top:2px;">${escapeHtml(d.date)}</div>
-          <div class="sy-muted" style="font-size:13px;color:${COLORS.muted};padding-top:12px;">${escapeHtml(d.total)}, pay at the venue · Ref ${escapeHtml(d.reference)}</div>
-        </td></tr>
-      </table>
-
-      <div style="padding-top:26px;">
-        ${button(CONTACT_MAPS_URL, "Get directions")}
-        ${button(siteUrl("/account"), "Manage booking", "ghost")}
-      </div>
-      <div class="sy-line" style="margin-top:22px;padding-top:18px;border-top:1px solid ${COLORS.line};">
-        ${muted("Can't make it? Cancel from your account up to 5 hours before the game so someone else can play.")}
-      </div>`,
-  });
-  const text = [
-    `See you tomorrow${firstName ? `, ${firstName}` : ""}.`,
-    "",
-    d.label,
-    `${d.date}, ${d.time}`,
-    `${d.total}, pay at the venue · Ref ${d.reference}`,
-    "",
-    `Directions: ${CONTACT_MAPS_URL}`,
-    `Manage booking: ${siteUrl("/account")}`,
-    "",
-    "Can't make it? Cancel from your account up to 5 hours before the game.",
   ].join("\n");
   return { html, text };
 }

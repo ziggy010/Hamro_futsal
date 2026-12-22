@@ -58,16 +58,3 @@ test("CSV cells are quoted and can't run as spreadsheet formulas", async () => {
   assert.equal(csvCell(null), "");
   assert.ok(toCsv([["a", 1]]).startsWith("\uFEFFa,1"));
 });
-
-test("reminder email names the game and time", async () => {
-  const { reminderEmail } = await import("../lib/email");
-  const { html, text } = reminderEmail({
-    id: "booking_reminder_1",
-    bookingDate: "2026-12-26T00:00:00.000Z",
-    totalPrice: 1200,
-    user: { name: "Aarav Shrestha" },
-    slots: [{ startHour: 7, endHour: 8, activity: "FUTSAL", courtNumber: 1 }],
-  });
-  assert.match(html, /See you tomorrow, Aarav\./);
-  assert.match(text, /7:00 AM – 8:00 AM/);
-});
