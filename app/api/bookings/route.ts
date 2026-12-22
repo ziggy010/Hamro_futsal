@@ -19,10 +19,24 @@ export async function GET() {
       orderBy: {
         createdAt: "desc",
       },
-      include: {
-        user: true,
-        slots: true,
-        openGame: true,
+      // Only what the admin screens show: never send password hashes or
+      // other account fields to the browser.
+      select: {
+        id: true,
+        status: true,
+        bookingDate: true,
+        customerName: true,
+        customerPhone: true,
+        seriesId: true,
+        paymentStatus: true,
+        paidAt: true,
+        paidAmount: true,
+        totalPrice: true,
+        createdAt: true,
+        user: { select: { id: true, name: true, phone: true, email: true } },
+        slots: {
+          select: { id: true, startHour: true, endHour: true, price: true, activity: true, courtNumber: true },
+        },
       },
     });
 

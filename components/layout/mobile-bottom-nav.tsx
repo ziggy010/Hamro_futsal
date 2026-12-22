@@ -55,7 +55,7 @@ export default function MobileBottomNav() {
         initial={shouldReduceMotion ? false : { y: 88, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: shouldReduceMotion ? 0 : 0.45, ease: [0.16, 1, 0.3, 1] }}
-        className="fixed inset-x-0 bottom-0 z-[90] border-t border-white/10 bg-[rgba(7,11,15,0.94)] shadow-[0_-18px_50px_rgba(0,0,0,0.34)] backdrop-blur-2xl md:hidden"
+        className="fixed inset-x-0 bottom-0 z-[90] border-t border-white/10 bg-[rgba(7,11,15,0.94)] shadow-[0_-18px_50px_rgba(0,0,0,0.34)] backdrop-blur-md md:hidden"
         style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
       >
         <div className="mx-auto grid max-w-lg grid-cols-5 gap-1 px-2 pt-2">

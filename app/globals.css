@@ -213,6 +213,18 @@ textarea {
 /* .page-shell (components/layout/page-transition.tsx) must not get
    will-change: transform. It would become the containing block for
    position: fixed children, pinning them to the page, not the screen. */
+.page-shell { animation: pageFadeIn 180ms ease-out both; }
+@keyframes pageFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .page-shell { animation: none; } }
+
+.ambient-backdrop {
+  position: fixed; inset: 0; z-index: -10; pointer-events: none;
+  background:
+    radial-gradient(22rem 22rem at 4% 18%, rgba(184,255,59,0.055), transparent 70%),
+    radial-gradient(26rem 26rem at 100% 42%, rgba(255,255,255,0.03), transparent 70%),
+    radial-gradient(18rem 18rem at 34% 100%, rgba(184,255,59,0.04), transparent 70%),
+    radial-gradient(16rem 16rem at 86% 88%, rgba(126,247,193,0.035), transparent 70%);
+}
 
 .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -693,10 +705,10 @@ button {
 }
 .hero-rotator-w {
   position: absolute; top: 0; left: 0; white-space: nowrap;
-  transform: translateY(28%); opacity: 0; filter: blur(6px);
-  transition: transform .7s cubic-bezier(.22,.61,.36,1), opacity .5s ease, filter .5s ease;
+  transform: translateY(28%); opacity: 0;
+  transition: transform .7s cubic-bezier(.22,.61,.36,1), opacity .5s ease;
 }
-.hero-rotator-w.on { transform: translateY(0); opacity: 1; filter: blur(0); }
+.hero-rotator-w.on { transform: translateY(0); opacity: 1; }
 
 /* lead + cta */
 .hero-lead {
@@ -726,6 +738,8 @@ button {
   font: 11px var(--f-mono); cursor: pointer;
 }
 .hero-motion-toggle:hover, .hero-motion-toggle:focus-visible { color: var(--fg); border-color: var(--accent); }
+/* Fireflies are decoration; skip them on phones to save battery and frames. */
+@media (max-width: 767px) { .firefly { display: none; } }
 .home-hero.motion-paused .home-hero-marquee-track,
 .home-hero.motion-paused .firefly,
 .home-hero.motion-paused .hero-aerial-spot-ring { animation-play-state: paused; }

@@ -23,7 +23,7 @@ export default function ExpireButton() {
     <button
       onClick={handleClick}
       disabled={loading}
-      className="group relative w-full overflow-hidden rounded-[22px] border border-white/10 bg-white/[0.04] px-5 py-4 text-left backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-[#B8FF3B]/30 hover:bg-[#B8FF3B]/[0.08] disabled:cursor-not-allowed disabled:opacity-70"
+      className="group relative w-full overflow-hidden rounded-[22px] border border-white/10 bg-white/[0.04] px-5 py-4 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-[#B8FF3B]/30 hover:bg-[#B8FF3B]/[0.08] disabled:cursor-not-allowed disabled:opacity-70"
     >
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02)_42%,transparent_100%)] opacity-70" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/12" />

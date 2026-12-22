@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminData } from "@/lib/use-admin-data";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CalendarDays, Phone, Search, User } from "lucide-react";
@@ -110,9 +111,16 @@ function StatusBadge({ color, children }: { color: string; children: React.React
 
 export default function AdminBookingsPage() {
   const searchParams = useSearchParams();
-  const [bookings, setBookings] = useState<BookingApi[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const {
+    data: bookingsData,
+    loading,
+    error,
+    refresh: fetchBookings,
+    mutate: mutateBookings,
+  } = useAdminData<{ bookings: BookingApi[] }>("/api/bookings");
+  const bookings = useMemo(() => bookingsData?.bookings ?? [], [bookingsData]);
+  const updateBooking = (id: string, patch: Partial<BookingApi>) =>
+    mutateBookings((d) => ({ ...d, bookings: d.bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)) }));
   const [actionMessage, setActionMessage] = useState("");
   const [actionError, setActionError] = useState("");
   const [processingId, setProcessingId] = useState("");
@@ -122,22 +130,6 @@ export default function AdminBookingsPage() {
   const [visibleCount, setVisibleCount] = useState(30);
   const [paymentBooking, setPaymentBooking] = useState<BookingApi | null>(null);
   const [paymentAmount, setPaymentAmount] = useState("");
-
-  const fetchBookings = async () => {
-    try {
-      setError("");
-      const res = await fetch("/api/bookings", { cache: "no-store" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Failed to load bookings");
-      setBookings(data.bookings || []);
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, "Failed to load bookings"));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { fetchBookings(); }, []);
 
   useEffect(() => {
     const searchParam = searchParams.get("search");
@@ -173,9 +165,10 @@ export default function AdminBookingsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Failed to mark paid");
       setActionMessage(`Payment recorded: NPR ${paidAmount.toLocaleString()}.`);
+      updateBooking(paymentBooking.id, { paymentStatus: "PAID", paidAmount, paidAt: new Date().toISOString() });
       setPaymentBooking(null);
       setPaymentAmount("");
-      await fetchBookings();
+      void fetchBookings();
     } catch (err: unknown) {
       setActionError(getErrorMessage(err, "Error marking payment"));
     } finally {
@@ -197,7 +190,8 @@ export default function AdminBookingsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Failed to update no-show");
       setActionMessage(noShow ? `${booking.customerName} marked as a no-show.` : "No-show removed.");
-      await fetchBookings();
+      updateBooking(booking.id, { status: noShow ? "NO_SHOW" : "PRIVATE_CONFIRMED" });
+      void fetchBookings();
     } catch (err: unknown) {
       setActionError(getErrorMessage(err, "Error updating no-show"));
     } finally {
@@ -219,7 +213,8 @@ export default function AdminBookingsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Failed to cancel");
       setActionMessage("Booking cancelled successfully.");
-      await fetchBookings();
+      mutateBookings((d) => ({ ...d, bookings: d.bookings.filter((b) => b.id !== bookingId) }));
+      void fetchBookings();
     } catch (err: unknown) {
       setActionError(getErrorMessage(err, "Error cancelling booking"));
     } finally {
@@ -241,7 +236,7 @@ export default function AdminBookingsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Failed to cancel weekly bookings");
       setActionMessage(`Cancelled ${data.cancelledCount} upcoming weekly booking${data.cancelledCount === 1 ? "" : "s"}.`);
-      await fetchBookings();
+      void fetchBookings();
     } catch (err: unknown) {
       setActionError(getErrorMessage(err, "Error cancelling weekly bookings"));
     } finally {
@@ -274,7 +269,10 @@ export default function AdminBookingsPage() {
   }, [bookings]);
 
   const upcomingCount = useMemo(() => selectAdminBookings(bookings, "UPCOMING", today, "", "").length, [bookings, today]);
-  const pendingPaymentCount = useMemo(() => bookings.filter((b) => b.paymentStatus === "PENDING" && isActiveBooking(b)).length, [bookings]);
+  const pendingPaymentCount = useMemo(
+    () => bookings.filter((b) => storedDateKey(b.bookingDate) <= today && b.paymentStatus === "PENDING" && isActiveBooking(b)).length,
+    [bookings, today],
+  );
 
   const noShowCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -528,7 +526,7 @@ export default function AdminBookingsPage() {
               title="The booking list is temporarily unavailable"
               text={error}
               actions={
-                <button className="btn btn-ghost btn-sm" onClick={() => { setLoading(true); fetchBookings(); }}>
+                <button className="btn btn-ghost btn-sm" onClick={() => { void fetchBookings(); }}>
                   Try again
                 </button>
               }

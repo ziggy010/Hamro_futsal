@@ -45,9 +45,9 @@ export default function ModalShell({
           initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: shouldReduceMotion ? 0.14 : 0.22 }}
+          transition={{ duration: 0.12 }}
           className={cn(
-            "fixed inset-0 z-[120] flex bg-black/55 p-3 backdrop-blur-sm",
+            "fixed inset-0 z-[120] flex bg-black/70 p-3",
             position === "center"
               ? "items-end justify-center md:items-center"
               : "items-end justify-center",
@@ -64,19 +64,19 @@ export default function ModalShell({
               shouldReduceMotion
                 ? { opacity: 0 }
                 : position === "center"
-                  ? { opacity: 0, y: 18, scale: 0.98, filter: "blur(6px)" }
-                  : { opacity: 0, y: 28, scale: 0.985, filter: "blur(6px)" }
+                  ? { opacity: 0, y: 10 }
+                  : { opacity: 0, y: 16 }
             }
-            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+            animate={{ opacity: 1, y: 0 }}
             exit={
               shouldReduceMotion
                 ? { opacity: 0 }
                 : position === "center"
-                  ? { opacity: 0, y: 12, scale: 0.985, filter: "blur(4px)" }
-                  : { opacity: 0, y: 20, scale: 0.99, filter: "blur(4px)" }
+                  ? { opacity: 0 }
+                  : { opacity: 0 }
             }
             transition={{
-              duration: shouldReduceMotion ? 0.16 : 0.28,
+              duration: shouldReduceMotion ? 0.1 : 0.16,
               ease: [0.16, 1, 0.3, 1],
             }}
             className={cn("w-full", panelClassName)}

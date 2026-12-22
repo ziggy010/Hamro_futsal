@@ -25,7 +25,7 @@ export async function GET(req: Request) {
         },
       },
       include: {
-        user: true,
+        user: { select: { id: true, name: true, phone: true, email: true } },
         slots: true,
         openGame: true,
       },

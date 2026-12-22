@@ -54,7 +54,7 @@ const jetbrainsMono = localFont({
 function NavbarFallback() {
   return (
     <div className="container pt-3 md:pt-4">
-      <div className="h-[72px] rounded-[24px] border border-white/10 bg-[rgba(10,14,19,0.72)] shadow-[0_10px_40px_rgba(0,0,0,0.22)] backdrop-blur-2xl md:h-[80px] md:rounded-[28px]" />
+      <div className="h-[72px] rounded-[24px] border border-white/10 bg-[rgba(10,14,19,0.86)] shadow-[0_10px_40px_rgba(0,0,0,0.22)] backdrop-blur-md md:h-[80px] md:rounded-[28px]" />
     </div>
   );
 }

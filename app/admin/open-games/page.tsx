@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useAdminData } from "@/lib/use-admin-data";
+import { useMemo, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import ModalShell from "@/components/ui/modal-shell";
 import StatePanel from "@/components/ui/state-panel";
@@ -89,29 +90,13 @@ function MetaLabel({ children }: { children: React.ReactNode }) {
 }
 
 export default function AdminOpenGamesPage() {
-  const [games, setGames] = useState<OpenGameApi[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { data: gamesData, loading, error, refresh: fetchGames } =
+    useAdminData<{ openGames: OpenGameApi[] }>("/api/open-games");
+  const games = useMemo(() => gamesData?.openGames ?? [], [gamesData]);
   const [actionMessage, setActionMessage] = useState("");
   const [actionError, setActionError] = useState("");
   const [processingId, setProcessingId] = useState("");
   const [selectedGame, setSelectedGame] = useState<OpenGameApi | null>(null);
-
-  const fetchGames = async () => {
-    try {
-      setError("");
-      const res = await fetch("/api/open-games", { cache: "no-store" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Failed to load open games");
-      setGames(data.openGames || []);
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, "Failed to load open games"));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { fetchGames(); }, []);
 
   const activeGames = useMemo(() =>
     games.filter((g) => g.status === "PENDING_FILL" || g.status === "CONFIRMED" || g.status === "FULL"),
@@ -135,7 +120,7 @@ export default function AdminOpenGamesPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Failed to expire open games");
       setActionMessage(`Expired ${data?.expiredCount ?? 0} open game${data?.expiredCount === 1 ? "" : "s"}.`);
-      await fetchGames();
+      void fetchGames();
       setSelectedGame(null);
     } catch (err: unknown) {
       setActionError(getErrorMessage(err, "Failed to expire open games"));
@@ -158,7 +143,7 @@ export default function AdminOpenGamesPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Failed to cancel");
       setActionMessage("Open game cancelled successfully.");
-      await fetchGames();
+      void fetchGames();
       if (selectedGame?.id === openGameId) setSelectedGame(null);
     } catch (err: unknown) {
       setActionError(getErrorMessage(err, "Error cancelling game"));
@@ -236,7 +221,7 @@ export default function AdminOpenGamesPage() {
               title="The open-game board is temporarily unavailable"
               text={error}
               actions={
-                <button className="btn btn-ghost btn-sm" onClick={() => { setLoading(true); fetchGames(); }}>
+                <button className="btn btn-ghost btn-sm" onClick={() => { void fetchGames(); }}>
                   Try again
                 </button>
               }

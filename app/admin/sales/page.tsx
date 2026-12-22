@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useAdminData } from "@/lib/use-admin-data";
+import { useMemo } from "react";
 import Link from "next/link";
-import FadeIn from "@/components/ui/fade-in";
 import StatePanel from "@/components/ui/state-panel";
-import { getErrorMessage } from "@/lib/utils/error-message";
 import SalesInsights from "@/components/admin/sales-insights";
 
 type Booking = {
@@ -43,25 +42,8 @@ function StatusBadge({ color, children }: { color: string; children: React.React
 }
 
 export default function AdminSalesPage() {
-  const [data, setData] = useState<SalesResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const fetchSales = async () => {
-    try {
-      setError("");
-      const res = await fetch("/api/admin/sales", { cache: "no-store" });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json?.error || "Failed to load sales");
-      setData(json);
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, "Failed to load sales"));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { fetchSales(); }, []);
+  const { data, loading, error } =
+    useAdminData<SalesResponse>("/api/admin/sales");
 
   const bookingCount = data?.bookings.length ?? 0;
   const paidCount = useMemo(() => data?.bookings.filter((b) => b.paymentStatus === "PAID").length ?? 0, [data]);
@@ -81,7 +63,7 @@ export default function AdminSalesPage() {
       <section className="container py-8 md:py-12">
 
         {/* ── PAGE HEADER ─────────────────────────────────────────────── */}
-        <FadeIn>
+        <div>
           <span className="eyebrow">Admin</span>
           <h1
             style={{
@@ -99,10 +81,10 @@ export default function AdminSalesPage() {
           <p style={{ marginTop: "1rem", fontSize: "16px", lineHeight: 1.7, color: "var(--fg-3)", maxWidth: "52ch" }}>
             Today&apos;s takings first, then weekly and monthly trends, futsal vs pickleball, and which hours sell.
           </p>
-        </FadeIn>
+        </div>
 
         {/* ── STATS STRIP ─────────────────────────────────────────────── */}
-        <FadeIn delay={0.05}>
+        <div>
           <div
             style={{
               marginTop: "2rem",
@@ -132,7 +114,7 @@ export default function AdminSalesPage() {
               </div>
             ))}
           </div>
-        </FadeIn>
+        </div>
 
         {/* ── ERROR ───────────────────────────────────────────────────── */}
         {error && (
@@ -162,7 +144,7 @@ export default function AdminSalesPage() {
           <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
 
             {/* Booking ledger */}
-            <FadeIn delay={0.18}>
+            <div>
               <div style={{ border: "1px solid var(--line)", borderRadius: "20px", background: "var(--bg-soft)", overflow: "hidden" }}>
                 <div style={{ padding: "1.375rem 1.75rem", borderBottom: "1px solid var(--line)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                   <div>
@@ -217,7 +199,7 @@ export default function AdminSalesPage() {
                   )}
                 </div>
               </div>
-            </FadeIn>
+            </div>
           </div>
         ) : null}
 

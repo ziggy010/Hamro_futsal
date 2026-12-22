@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { addDays, format } from "date-fns";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, Sparkles, Trophy } from "lucide-react";
@@ -50,6 +50,10 @@ function venueTodayLocal() {
 }
 
 /** The next 7 bookable days, starting tomorrow once today's last slot has started. */
+function slotCacheKey(activity: ActivityType, court: number, date: Date) {
+  return `${activity}:${court}:${format(date, "yyyy-MM-dd")}`;
+}
+
 function bookableDates() {
   const today = venueTodayLocal();
   const first = hasSlotStarted(today, LAST_START_HOUR) ? addDays(today, 1) : today;
@@ -114,6 +118,9 @@ export default function BookingPage() {
   const [loadingSlots, setLoadingSlots] = useState(true);
   const [slotsError, setSlotsError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
+  // Times already fetched this visit, by activity/court/date. Switching back to
+  // a date shows them at once while a fresh copy loads in the background.
+  const slotCache = useRef(new Map<string, Slot[]>());
 
   const todayKey = format(venueTodayLocal(), "yyyy-MM-dd");
   const isSelectedToday = format(selectedDate, "yyyy-MM-dd") === todayKey;
@@ -135,6 +142,18 @@ export default function BookingPage() {
     );
   });
 
+  // Warm the cache for the next two dates so tapping them feels instant.
+  const prefetchNearby = useEffectEvent(() => {
+    const index = dates.findIndex((d) => d.getTime() === selectedDate.getTime());
+    for (const date of dates.slice(index + 1, index + 3)) {
+      const key = slotCacheKey(activity, courtNumber, date);
+      if (slotCache.current.has(key)) continue;
+      fetchSlotsForDate(date, new AbortController().signal)
+        .then((fetched) => slotCache.current.set(key, fetched))
+        .catch(() => {});
+    }
+  });
+
   useEffect(() => {
     let stopped = false;
     let inFlight = false;
@@ -145,6 +164,8 @@ export default function BookingPage() {
       try {
         const fetched = await fetchSlotsForDate(selectedDate, controller.signal);
         if (stopped) return;
+        slotCache.current.set(slotCacheKey(activity, courtNumber, selectedDate), fetched);
+        prefetchNearby();
         setSlotsError("");
         setSlots(fetched);
         if (resetSelection) {
@@ -165,9 +186,17 @@ export default function BookingPage() {
         if (!stopped) setLoadingSlots(false);
       }
     };
-    setLoadingSlots(true);
+    const cached = slotCache.current.get(slotCacheKey(activity, courtNumber, selectedDate));
     setSlotsError("");
-    load(true);
+    if (cached) {
+      setSlots(cached);
+      setSelectedSlots([]);
+      setLoadingSlots(false);
+      load(false);
+    } else {
+      setLoadingSlots(true);
+      load(true);
+    }
     const interval = setInterval(() => load(false), 30_000);
     const onVisible = () => { if (!document.hidden) load(false); };
     document.addEventListener("visibilitychange", onVisible);
@@ -526,7 +555,7 @@ export default function BookingPage() {
 
       {/* ── MOBILE STICKY CTA ───────────────────────────────────────── */}
       {selectedSlots.length > 0 && (
-        <div className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-0 right-0 z-40 border-t border-white/10 bg-[#08090c]/90 backdrop-blur-xl lg:hidden">
+        <div className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-0 right-0 z-40 border-t border-white/10 bg-[#08090c]/95 backdrop-blur-md lg:hidden">
           <div className="container flex items-center justify-between gap-4 py-4">
             <div>
               <p style={{ fontFamily: "var(--f-mono)", fontSize: 10, letterSpacing: "0.14em", textTransform: "uppercase", color: "var(--fg-dim)", margin: 0 }}>

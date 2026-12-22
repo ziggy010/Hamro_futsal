@@ -40,7 +40,8 @@ export function selectAdminBookings<T extends ListBooking>(
     if (view === "UPCOMING") return date > today && activeStatuses.has(booking.status);
     if (view === "HISTORY") return date < today;
     if (view === "DATE") return date === selectedDay;
-    if (view === "UNPAID") return booking.paymentStatus === "PENDING" && activeStatuses.has(booking.status);
+    // Future bookings are paid at the venue on the day, so they aren't "unpaid" yet.
+    if (view === "UNPAID") return date <= today && booking.paymentStatus === "PENDING" && activeStatuses.has(booking.status);
     return true;
   });
 

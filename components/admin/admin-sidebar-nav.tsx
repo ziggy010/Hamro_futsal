@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { motion, useReducedMotion } from "framer-motion";
+import { useEffect } from "react";
+import { prefetchAdminData } from "@/lib/use-admin-data";
 import {
   CalendarClock,
   LayoutDashboard,
@@ -16,18 +17,21 @@ const adminLinks = [
     title: "Dashboard",
     description: "Venue pulse and watchlist",
     href: "/admin",
+    data: "/api/bookings",
     icon: LayoutDashboard,
   },
   {
     title: "Bookings",
     description: "Reservations and payments",
     href: "/admin/bookings",
+    data: "/api/bookings",
     icon: CalendarClock,
   },
   {
     title: "Customers",
     description: "Visits and lifetime spend",
     href: "/admin/customers",
+    data: "/api/admin/customers",
     icon: UsersRound,
   },
   {
@@ -40,15 +44,25 @@ const adminLinks = [
     title: "Sales",
     description: "Revenue and collection",
     href: "/admin/sales",
+    data: "/api/admin/sales",
     icon: ReceiptText,
   },
 ];
 
 type Props = { mobile?: boolean };
 
+// Start loading a screen's data when its link is hovered, focused or touched,
+// so it's usually ready by the time the page opens.
+function warm(link: (typeof adminLinks)[number]) {
+  if ("data" in link && link.data) prefetchAdminData(link.data);
+}
+
 export default function AdminSidebarNav({ mobile = false }: Props) {
   const pathname = usePathname();
-  const shouldReduceMotion = useReducedMotion();
+  // Bookings feed the dashboard and the bookings screen: load them early.
+  useEffect(() => {
+    if (pathname.startsWith("/admin")) prefetchAdminData("/api/bookings");
+  }, [pathname]);
 
   if (mobile && !pathname.startsWith("/admin")) return null;
 
@@ -57,7 +71,7 @@ export default function AdminSidebarNav({ mobile = false }: Props) {
       <nav
         aria-label="Admin navigation"
         data-admin-bottom-nav
-        className="fixed inset-x-0 bottom-0 z-[70] border-t border-white/10 bg-[rgba(7,11,15,0.96)] shadow-[0_-18px_50px_rgba(0,0,0,0.34)] backdrop-blur-2xl xl:hidden"
+        className="fixed inset-x-0 bottom-0 z-[70] border-t border-white/10 bg-[#070B0F] shadow-[0_-18px_50px_rgba(0,0,0,0.34)] xl:hidden"
         style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
       >
         <div className="mx-auto grid max-w-lg grid-cols-5 gap-1 px-2 pt-2">
@@ -68,18 +82,18 @@ export default function AdminSidebarNav({ mobile = false }: Props) {
                 key={link.href}
                 href={link.href}
                 aria-current={active ? "page" : undefined}
+                onTouchStart={() => warm(link)}
+                onFocus={() => warm(link)}
                 className="min-w-0 rounded-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               >
-                <motion.span
-                  whileTap={shouldReduceMotion ? undefined : { scale: 0.92 }}
-                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                  className={`relative flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-[18px] border px-1 ${active ? "border-[#B8FF3B]/20 bg-[#B8FF3B]/[0.09] text-[#B8FF3B]" : "border-transparent text-[#8B99AA]"}`}
+                <span
+                  className={`relative flex transition-transform duration-100 active:scale-95 min-h-[58px] flex-col items-center justify-center gap-1 rounded-[18px] border px-1 ${active ? "border-[#B8FF3B]/20 bg-[#B8FF3B]/[0.09] text-[#B8FF3B]" : "border-transparent text-[#8B99AA]"}`}
                 >
                   <link.icon size={20} strokeWidth={active ? 2.3 : 1.8} aria-hidden="true" />
                   <span className="max-w-full truncate text-[10px] leading-none font-medium tracking-[-0.02em]">
                     {link.title}
                   </span>
-                </motion.span>
+                </span>
               </Link>
             );
           })}
@@ -131,6 +145,8 @@ export default function AdminSidebarNav({ mobile = false }: Props) {
             <Link
               key={link.href}
               href={link.href}
+              onMouseEnter={() => warm(link)}
+              onFocus={() => warm(link)}
               style={{
                 display: "flex",
                 alignItems: "center",

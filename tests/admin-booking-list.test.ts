@@ -32,7 +32,7 @@ test("today shows every session in play-time order, including paid earlier sessi
 
 test("upcoming, unpaid, and history remain distinct", () => {
   assert.deepEqual(selectAdminBookings(bookings, "UPCOMING", today, "", "").map((item) => item.id), ["tomorrow", "next week"]);
-  assert.deepEqual(selectAdminBookings(bookings, "UNPAID", today, "", "").map((item) => item.id), ["later today", "tomorrow", "next week", "yesterday"]);
+  assert.deepEqual(selectAdminBookings(bookings, "UNPAID", today, "", "").map((item) => item.id), ["later today", "yesterday"]);
   assert.deepEqual(selectAdminBookings(bookings, "HISTORY", today, "", "").map((item) => item.id), ["yesterday"]);
 });
 

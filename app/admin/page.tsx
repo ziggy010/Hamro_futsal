@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useAdminData } from "@/lib/use-admin-data";
+import { useMemo } from "react";
 import Link from "next/link";
-import FadeIn from "@/components/ui/fade-in";
 import StatePanel from "@/components/ui/state-panel";
-import { getErrorMessage } from "@/lib/utils/error-message";
 import { storedDateKey, venueDateKey } from "@/lib/venue-time";
 
 type BookingApi = {
@@ -71,25 +70,9 @@ function StatusBadge({ color, children }: { color: string; children: React.React
 }
 
 export default function AdminDashboard() {
-  const [bookings, setBookings] = useState<BookingApi[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const fetchDashboardData = async () => {
-    try {
-      setError("");
-      const bookingsRes = await fetch("/api/bookings", { cache: "no-store" });
-      const bookingsData = await bookingsRes.json();
-      if (!bookingsRes.ok) throw new Error(bookingsData?.error || "Failed to load bookings");
-      setBookings(bookingsData.bookings || []);
-    } catch (fetchError: unknown) {
-      setError(getErrorMessage(fetchError, "Failed to load dashboard data"));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { fetchDashboardData(); }, []);
+  const { data, loading, error, refresh: fetchDashboardData } =
+    useAdminData<{ bookings: BookingApi[] }>("/api/bookings");
+  const bookings = useMemo(() => data?.bookings ?? [], [data]);
 
   const todayKey = useMemo(() => venueDateKey(), []);
 
@@ -125,7 +108,7 @@ export default function AdminDashboard() {
       <section className="container py-8 md:py-12">
 
         {/* ── PAGE HEADER ─────────────────────────────────────────────── */}
-        <FadeIn>
+        <div>
           <span className="eyebrow">Admin</span>
           <h1
             style={{
@@ -144,10 +127,10 @@ export default function AdminDashboard() {
           <p style={{ marginTop: "1.25rem", fontSize: "17px", lineHeight: 1.7, color: "var(--fg-3)", maxWidth: "52ch" }}>
             Monitor today&apos;s bookings, revenue, payments, and the next actions that keep the venue running.
           </p>
-        </FadeIn>
+        </div>
 
         {/* ── STATS STRIP ─────────────────────────────────────────────── */}
-        <FadeIn delay={0.06}>
+        <div>
           <div
             style={{
               marginTop: "2.5rem",
@@ -196,7 +179,7 @@ export default function AdminDashboard() {
               </div>
             ))}
           </div>
-        </FadeIn>
+        </div>
 
         {/* ── ERROR ───────────────────────────────────────────────────── */}
         {error && (
@@ -225,7 +208,7 @@ export default function AdminDashboard() {
           <div className="grid gap-6 items-start">
 
             {/* Recent bookings */}
-            <FadeIn delay={0.12}>
+            <div>
               <div style={{ border: "1px solid var(--line)", borderRadius: "20px", background: "var(--bg-soft)", overflow: "hidden" }}>
                 <div
                   style={{
@@ -294,7 +277,7 @@ export default function AdminDashboard() {
                   )}
                 </div>
               </div>
-            </FadeIn>
+            </div>
           </div>
 
         </div>

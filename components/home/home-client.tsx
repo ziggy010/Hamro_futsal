@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Pause, Play } from "lucide-react";
@@ -162,7 +162,17 @@ function AerialMonitor({ motionPaused }: { motionPaused: boolean }) {
 export default function HomeClient() {
   const reducedMotion = useReducedMotion();
   const [motionPaused, setMotionPaused] = useState(false);
-  const isPaused = motionPaused || !!reducedMotion;
+  // Stop the hero's looping animations while it's scrolled out of view.
+  const heroRef = useRef<HTMLElement>(null);
+  const [heroVisible, setHeroVisible] = useState(true);
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setHeroVisible(entry.isIntersecting));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const isPaused = motionPaused || !!reducedMotion || !heroVisible;
   /* rotating word */
   const [wordIdx, setWordIdx] = useState(0);
   useEffect(() => {
@@ -176,7 +186,7 @@ export default function HomeClient() {
     <main>
 
       {/* ── ALMANAC HERO ───────────────────────────────────────────── */}
-      <section className={`home-hero${isPaused ? " motion-paused" : ""}`}>
+      <section ref={heroRef} className={`home-hero${isPaused ? " motion-paused" : ""}`}>
 
         {/* almanac grid: left editorial + right aerial */}
         <div className="container hero-almanac-grid">

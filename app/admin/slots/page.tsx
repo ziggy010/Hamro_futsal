@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useAdminData } from "@/lib/use-admin-data";
 import { addDays, format } from "date-fns";
 import { useRouter } from "next/navigation";
 import { Phone } from "lucide-react";
@@ -105,14 +106,10 @@ export default function AdminSlotsPage() {
   const [courtNumber, setCourtNumber] = useState(1);
   const [selectedDate, setSelectedDate] = useState(() => venueTodayLocal());
   const [weekStart, setWeekStart] = useState(() => venueTodayLocal());
-  const [slots, setSlots] = useState<SlotRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
   const [actionError, setActionError] = useState("");
   const [processingKey, setProcessingKey] = useState("");
   const [bookingSlot, setBookingSlot] = useState<SlotRow | null>(null);
-  const [bookingCounts, setBookingCounts] = useState<Record<string, number>>({});
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [paymentStatus, setPaymentStatus] = useState<"PENDING" | "PAID">("PENDING");
@@ -129,90 +126,56 @@ export default function AdminSlotsPage() {
     setSelectedDate(start);
   };
 
-  const fetchBookingCounts = useCallback(async () => {
-    try {
-      const params = new URLSearchParams({
-        from: format(weekDates[0], "yyyy-MM-dd"),
-        to: format(addDays(weekDates[weekDates.length - 1], 1), "yyyy-MM-dd"),
-        activity,
-        court: String(courtNumber),
-      });
-      const response = await fetch(`/api/admin/booking-counts?${params.toString()}`, {
-        cache: "no-store",
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data?.error || "Failed to load booking counts");
-      setBookingCounts(data.counts || {});
-    } catch {
-      setBookingCounts({});
-    }
-  }, [weekDates, activity, courtNumber]);
+  const countsUrl = `/api/admin/booking-counts?${new URLSearchParams({
+    from: format(weekDates[0], "yyyy-MM-dd"),
+    to: format(addDays(weekDates[weekDates.length - 1], 1), "yyyy-MM-dd"),
+    activity,
+    court: String(courtNumber),
+  }).toString()}`;
+  const { data: countsData, refresh: fetchBookingCounts } =
+    useAdminData<{ counts?: Record<string, number> }>(countsUrl);
+  const bookingCounts = useMemo(() => countsData?.counts ?? {}, [countsData]);
 
-  const fetchSlots = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-      const params = new URLSearchParams({
-        date: targetDate,
-        activity,
-        court: String(courtNumber),
-      });
-      const res = await fetch(`/api/slots?${params.toString()}`, { cache: "no-store" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Failed to load slots");
+  const slotsUrl = `/api/slots?${new URLSearchParams({
+    date: targetDate,
+    activity,
+    court: String(courtNumber),
+  }).toString()}`;
+  const {
+    data: slotsData,
+    loading,
+    error,
+    refresh: fetchSlots,
+  } = useAdminData<{ bookingSlots?: BookingSlotApi[]; blockedSlots?: SlotBlockApi[] }>(slotsUrl);
 
-      const bookingSlots: BookingSlotApi[] = data.bookingSlots || [];
-      const blockedSlots: SlotBlockApi[] = data.blockedSlots || [];
-
-      const rows: SlotRow[] = [];
-      const now = new Date();
-      for (let hour = 6; hour < 22; hour++) {
-        const hasStarted = venueDateTime(targetDate, hour) <= now;
-        const bookingSlot = bookingSlots.find((s) => s.startHour === hour && s.endHour === hour + 1);
-        const blockedSlot = blockedSlots.find((s) => s.startHour === hour && s.endHour === hour + 1);
-
-        if (bookingSlot) {
-          rows.push({
-            time: slotLabel(hour, hour + 1),
-            startHour: hour,
-            endHour: hour + 1,
-            price: bookingSlot.price,
-            status: "booked",
-            customer: bookingSlot.booking.customerName,
-            customerPhone: bookingSlot.booking.customerPhone,
-            bookingId: bookingSlot.booking.id,
-          });
-        } else if (blockedSlot) {
-          rows.push({
-            time: slotLabel(hour, hour + 1),
-            startHour: hour,
-            endHour: hour + 1,
-            price: hourlyRate,
-            status: "blocked",
-            customer: blockedSlot.reason,
-            slotBlockId: blockedSlot.id,
-          });
-        } else {
-          rows.push({
-            time: slotLabel(hour, hour + 1),
-            startHour: hour,
-            endHour: hour + 1,
-            price: hourlyRate,
-            status: hasStarted ? "past" : "available",
-          });
-        }
+  const slots = useMemo<SlotRow[]>(() => {
+    if (!slotsData) return [];
+    const bookingSlots = slotsData.bookingSlots || [];
+    const blockedSlots = slotsData.blockedSlots || [];
+    const rows: SlotRow[] = [];
+    const now = new Date();
+    for (let hour = 6; hour < 22; hour++) {
+      const hasStarted = venueDateTime(targetDate, hour) <= now;
+      const bookingSlot = bookingSlots.find((s) => s.startHour === hour && s.endHour === hour + 1);
+      const blockedSlot = blockedSlots.find((s) => s.startHour === hour && s.endHour === hour + 1);
+      const base = { time: slotLabel(hour, hour + 1), startHour: hour, endHour: hour + 1 };
+      if (bookingSlot) {
+        rows.push({
+          ...base,
+          price: bookingSlot.price,
+          status: "booked",
+          customer: bookingSlot.booking.customerName,
+          customerPhone: bookingSlot.booking.customerPhone,
+          bookingId: bookingSlot.booking.id,
+        });
+      } else if (blockedSlot) {
+        rows.push({ ...base, price: hourlyRate, status: "blocked", customer: blockedSlot.reason, slotBlockId: blockedSlot.id });
+      } else {
+        rows.push({ ...base, price: hourlyRate, status: hasStarted ? "past" : "available" });
       }
-      setSlots(rows);
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, "Failed to load slots"));
-      setSlots([]);
-    } finally {
-      setLoading(false);
     }
-  }, [targetDate, activity, courtNumber, hourlyRate]);
-
-  useEffect(() => { fetchSlots(); }, [fetchSlots]);
-  useEffect(() => { fetchBookingCounts(); }, [fetchBookingCounts]);
+    return rows;
+  }, [slotsData, targetDate, hourlyRate]);
 
   const handleBlock = async (slot: SlotRow) => {
     try {
@@ -235,7 +198,7 @@ export default function AdminSlotsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Failed to block slot");
       setActionMessage(`Blocked ${slot.time}.`);
-      await fetchSlots();
+      void fetchSlots();
     } catch (err: unknown) {
       setActionError(getErrorMessage(err, "Error blocking slot"));
     } finally {
@@ -281,7 +244,8 @@ export default function AdminSlotsPage() {
         ? `Booked ${repeatWeeks} weekly ${bookingSlot.time} slots for ${customerName.trim()}.`
         : `Booked ${bookingSlot.time} for ${customerName.trim()}.`);
       setBookingSlot(null);
-      await Promise.all([fetchSlots(), fetchBookingCounts()]);
+      void fetchSlots();
+      void fetchBookingCounts();
     } catch (err: unknown) {
       setActionError(getErrorMessage(err, "Error creating booking"));
     } finally {
@@ -302,7 +266,7 @@ export default function AdminSlotsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Failed to unblock slot");
       setActionMessage("Slot reopened successfully.");
-      await fetchSlots();
+      void fetchSlots();
     } catch (err: unknown) {
       setActionError(getErrorMessage(err, "Error unblocking slot"));
     } finally {
@@ -324,7 +288,8 @@ export default function AdminSlotsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Failed to cancel booking");
       setActionMessage("Booking cancelled and slot reopened.");
-      await Promise.all([fetchSlots(), fetchBookingCounts()]);
+      void fetchSlots();
+      void fetchBookingCounts();
     } catch (err: unknown) {
       setActionError(getErrorMessage(err, "Error cancelling booking"));
     } finally {
@@ -391,7 +356,6 @@ export default function AdminSlotsPage() {
                   aria-label={option.label}
                   aria-pressed={active}
                   onClick={() => {
-                    setBookingCounts({});
                     setActivity(option.activity);
                     setCourtNumber(option.court);
                     setActionMessage("");
@@ -714,7 +678,7 @@ export default function AdminSlotsPage() {
       </section>
 
       {bookingSlot && (
-        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center sm:p-6" onMouseDown={(event) => { if (event.currentTarget === event.target) setBookingSlot(null); }}>
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 p-3 sm:items-center sm:p-6" onMouseDown={(event) => { if (event.currentTarget === event.target) setBookingSlot(null); }}>
           <div role="dialog" aria-modal="true" aria-labelledby="admin-booking-title" className="max-h-[calc(100dvh-1.5rem)] w-full max-w-lg overflow-y-auto rounded-[26px] border border-white/10 bg-[#10161D] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.55)] sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div>

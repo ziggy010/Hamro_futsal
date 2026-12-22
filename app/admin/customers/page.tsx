@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useAdminData } from "@/lib/use-admin-data";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -9,9 +10,7 @@ import {
   Search,
   UserRound,
 } from "lucide-react";
-import FadeIn from "@/components/ui/fade-in";
 import StatePanel from "@/components/ui/state-panel";
-import { getErrorMessage } from "@/lib/utils/error-message";
 
 type Customer = {
   id: string;
@@ -49,29 +48,10 @@ function formatDate(value: string | null) {
 }
 
 export default function AdminCustomersPage() {
-  const [data, setData] = useState<CustomerResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { data, loading, error, refresh: fetchCustomers } =
+    useAdminData<CustomerResponse>("/api/admin/customers");
   const [search, setSearch] = useState("");
   const [noShowsOnly, setNoShowsOnly] = useState(false);
-
-  const fetchCustomers = async () => {
-    try {
-      setError("");
-      const response = await fetch("/api/admin/customers", { cache: "no-store" });
-      const json = await response.json();
-      if (!response.ok) throw new Error(json?.error || "Failed to load customers");
-      setData(json);
-    } catch (fetchError: unknown) {
-      setError(getErrorMessage(fetchError, "Failed to load customers"));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchCustomers();
-  }, []);
 
   const filteredCustomers = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -97,7 +77,7 @@ export default function AdminCustomersPage() {
   return (
     <main className="min-h-screen pb-20">
       <section className="container py-8 md:py-12">
-        <FadeIn>
+        <div>
           <span className="eyebrow">Admin</span>
           <h1 className="mt-4 text-[clamp(2rem,4.5vw,3.8rem)] font-bold leading-[0.96] tracking-[-0.055em] text-white">
             Customers.
@@ -106,9 +86,9 @@ export default function AdminCustomersPage() {
             See who books most often, how to reach them, and the amount they have
             actually spent at Strike Yard.
           </p>
-        </FadeIn>
+        </div>
 
-        <FadeIn delay={0.05}>
+        <div>
           <div className="mt-8 grid grid-cols-2 border-y border-[var(--line)] lg:grid-cols-4">
             {stats.map((stat, index) => (
               <div
@@ -124,7 +104,7 @@ export default function AdminCustomersPage() {
               </div>
             ))}
           </div>
-        </FadeIn>
+        </div>
 
         {error ? (
           <div className="mt-6">
@@ -137,8 +117,7 @@ export default function AdminCustomersPage() {
                 <button
                   className="btn btn-ghost btn-sm"
                   onClick={() => {
-                    setLoading(true);
-                    fetchCustomers();
+                    void fetchCustomers();
                   }}
                 >
                   Try again
@@ -148,7 +127,7 @@ export default function AdminCustomersPage() {
           </div>
         ) : null}
 
-        <FadeIn delay={0.08}>
+        <div>
           <div className="mt-6 overflow-hidden rounded-[20px] border border-[var(--line)] bg-[var(--bg-soft)]">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] px-5 py-5 md:px-7">
               <div>
@@ -271,7 +250,7 @@ export default function AdminCustomersPage() {
               )}
             </div>
           </div>
-        </FadeIn>
+        </div>
       </section>
     </main>
   );
