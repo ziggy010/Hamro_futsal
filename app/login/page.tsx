@@ -156,6 +156,9 @@ function LoginPageContent() {
 
             {/* Fields */}
             <div style={{ padding: "1.5rem 1.75rem", display: "flex", flexDirection: "column", gap: "1.125rem" }}>
+              {searchParams.get("reset") === "success" && <p role="status" className="rounded-xl border border-white/10 p-3 text-sm text-[var(--fg-3)]">
+                Password changed. Sign in with your new password.
+              </p>}
               {verification && <p role="status" className="rounded-xl border border-white/10 p-3 text-sm text-[var(--fg-3)]">
                 {verification === "success" ? "Email verified. You can sign in now." :
                   verification === "sent" ? "Check your email and open the verification link before signing in." :
@@ -204,17 +207,17 @@ function LoginPageContent() {
               </div>
 
               <div>
-                <label
-                  style={{
-                    display: "block",
-                    fontSize: "13px",
-                    fontWeight: 500,
-                    color: "var(--fg-3)",
-                    marginBottom: "0.5rem",
-                  }}
-                >
-                  Password
-                </label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.5rem" }}>
+                  <label style={{ fontSize: "13px", fontWeight: 500, color: "var(--fg-3)" }}>
+                    Password
+                  </label>
+                  <Link
+                    href={email ? `/forgot-password?email=${encodeURIComponent(email)}` : "/forgot-password"}
+                    style={{ fontSize: "13px", color: "var(--accent)", textDecoration: "none", fontWeight: 500 }}
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
                 <div style={{ position: "relative" }}>
                   <input
                     type={showPassword ? "text" : "password"}

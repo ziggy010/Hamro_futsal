@@ -10,15 +10,13 @@ import AdminSidebarNav from "@/components/admin/admin-sidebar-nav";
 import { NavigationProgressProvider } from "@/components/layout/navigation-progress";
 import Providers from "./providers";
 import WebVitals from "@/components/layout/web-vitals";
+import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://www.strikeyard.com.np"),
+  metadataBase: new URL(SITE_URL),
   title: "Strike Yard",
   description:
     "Book your game at Strike Yard in Bhaktapur-10, Bhaktapur. Simple, fast, and built for players.",
-  alternates: {
-    canonical: "/",
-  },
   openGraph: {
     title: "Strike Yard",
     description: "Book futsal and pickleball courts at Strike Yard in Bhaktapur.",
@@ -26,6 +24,7 @@ export const metadata: Metadata = {
     siteName: "Strike Yard",
     type: "website",
   },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

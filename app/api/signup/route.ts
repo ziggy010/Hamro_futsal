@@ -10,12 +10,19 @@ type SignupBody = {
   email: string;
   password: string;
   phone?: string;
+  callbackUrl?: string;
 };
+
+// Only booking pages may be returned to after verifying, never another site.
+function safeCallback(value?: string) {
+  return value && value.startsWith("/book/") && !value.startsWith("//") ? value : null;
+}
 
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as SignupBody;
     const { name, email, password, phone } = body;
+    const callbackUrl = safeCallback(body.callbackUrl);
 
     const safeName = name?.trim() || "";
     const safeEmail = email?.trim().toLowerCase() || "";
@@ -150,6 +157,7 @@ export async function POST(req: Request) {
       } });
       const url = new URL("/api/verify-email", process.env.AUTH_URL);
       url.searchParams.set("token", token);
+      if (callbackUrl) url.searchParams.set("callbackUrl", callbackUrl);
       await sendEmail(safeEmail, "Verify your Strike Yard email", verificationEmail(url.toString()));
     }
 

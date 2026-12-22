@@ -543,6 +543,15 @@ button {
   white-space: nowrap; text-decoration: none; cursor: pointer;
   will-change: transform;
 }
+/* Disabled buttons read as unavailable (they looked identical before). */
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.42;
+  cursor: not-allowed;
+  box-shadow: none !important;
+  transform: none !important;
+  filter: saturate(0.6);
+}
 .btn:active { transform: scale(0.965) translateY(1px); }
 .btn-primary {
   background: var(--accent); color: var(--accent-ink);

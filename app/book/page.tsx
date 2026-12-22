@@ -7,7 +7,7 @@ import { ArrowRight, Sparkles, Trophy } from "lucide-react";
 import Button from "@/components/ui/button";
 import FadeIn from "@/components/ui/fade-in";
 import StatePanel from "@/components/ui/state-panel";
-import { getHourlyRate, type ActivityType } from "@/lib/pricing";
+import { DEFAULT_PRICES, priceForHour, type ActivityType } from "@/lib/pricing";
 import { venueDateKey, venueDateTime } from "@/lib/venue-time";
 
 // Times are grouped so the board reads as three short rows, not 16 cards.
@@ -61,9 +61,9 @@ function bookableDates() {
 }
 
 function buildSlotsFromApi(
-  data: { bookingSlots: BookingSlotApi[]; blockedSlots: SlotBlockApi[] },
+  data: { bookingSlots: BookingSlotApi[]; blockedSlots: SlotBlockApi[]; prices?: Record<number, number> },
   targetDate: Date,
-  hourlyRate: number,
+  activity: ActivityType,
 ): Slot[] {
   const nextSlots: Slot[] = [];
   for (let hour = 6; hour < 22; hour++) {
@@ -76,7 +76,8 @@ function buildSlotsFromApi(
     );
     nextSlots.push({
       time24: `${String(hour).padStart(2, "0")}:00 - ${String(hour + 1).padStart(2, "0")}:00`,
-      price: hourlyRate,
+      // Prices come from the server (admin can change them); defaults only if missing.
+      price: data.prices?.[hour] ?? priceForHour(DEFAULT_PRICES, activity, hour),
       status: isBooked ? "booked" : isBlocked ? "blocked" : "available",
     });
   }
@@ -107,7 +108,6 @@ export default function BookingPage() {
   const router = useRouter();
   const pathname = usePathname();
   const activity: ActivityType = pathname.includes("pickleball") ? "PICKLEBALL" : "FUTSAL";
-  const hourlyRate = getHourlyRate(activity);
   const isPickleball = activity === "PICKLEBALL";
 
   const [dates] = useState(bookableDates);
@@ -136,9 +136,9 @@ export default function BookingPage() {
     const data = await res.json();
     if (!res.ok) throw new Error(data?.error || "Failed to load slots");
     return buildSlotsFromApi(
-      { bookingSlots: data.bookingSlots || [], blockedSlots: data.blockedSlots || [] },
+      { bookingSlots: data.bookingSlots || [], blockedSlots: data.blockedSlots || [], prices: data.prices },
       date,
-      hourlyRate,
+      activity,
     );
   });
 
@@ -206,7 +206,7 @@ export default function BookingPage() {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [selectedDate, activity, courtNumber, hourlyRate, retryKey]);
+  }, [selectedDate, activity, courtNumber, retryKey]);
 
   const toggleSlot = (slot: Slot) => {
     if (slot.status !== "available") return;
@@ -227,6 +227,12 @@ export default function BookingPage() {
   const selectedSlotData = slots.filter((s) => selectedSlots.includes(s.time24));
   const sortedSelected = [...selectedSlotData].sort((a, b) => a.time24.localeCompare(b.time24));
   const total = selectedSlotData.reduce((sum, s) => sum + s.price, 0);
+  const slotPrices = slots.map((s) => s.price);
+  const minPrice = slotPrices.length ? Math.min(...slotPrices) : priceForHour(DEFAULT_PRICES, activity, 6);
+  const maxPrice = slotPrices.length ? Math.max(...slotPrices) : minPrice;
+  const priceRangeLabel = minPrice === maxPrice
+    ? `NPR ${minPrice.toLocaleString()}`
+    : `NPR ${minPrice.toLocaleString()} – ${maxPrice.toLocaleString()} (peak hours cost more)`;
   const fmtDate = format(selectedDate, "EEEE, MMM d");
   const availableCount = slots.filter((slot) => slot.status === "available").length;
 
@@ -395,7 +401,7 @@ export default function BookingPage() {
                   <div className="slot-board-head">
                     <div>
                       <p className="slot-board-title">Select 1 or 2 consecutive times</p>
-                      <p className="slot-board-detail">Each slot is 1 hour · NPR {hourlyRate.toLocaleString()}</p>
+                      <p className="slot-board-detail">Each slot is 1 hour · {priceRangeLabel}</p>
                     </div>
                     {!loadingSlots && (
                       <span className="slot-board-count">
@@ -449,7 +455,7 @@ export default function BookingPage() {
                                     key={slot.time24}
                                     type="button"
                                     className="slot"
-                                    aria-label={`${to12HourRange(slot.time24)}, ${isUnavailable ? "booked" : isSelected ? "selected" : "available"}`}
+                                    aria-label={`${to12HourRange(slot.time24)}, NPR ${slot.price.toLocaleString()}, ${isUnavailable ? "booked" : isSelected ? "selected" : "available"}`}
                                     aria-pressed={isUnavailable ? undefined : isSelected}
                                     data-selected={isSelected ? "true" : undefined}
                                     data-booked={isUnavailable ? "true" : undefined}
@@ -461,6 +467,8 @@ export default function BookingPage() {
                                       <span className="slot-status">Booked</span>
                                     ) : isSelected ? (
                                       <span className="slot-status">Selected</span>
+                                    ) : slot.price > minPrice ? (
+                                      <span className="slot-status">NPR {slot.price.toLocaleString()}</span>
                                     ) : null}
                                   </button>
                                 );

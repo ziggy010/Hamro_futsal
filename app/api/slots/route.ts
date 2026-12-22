@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { auth } from "../../../auth";
 import { prisma } from "../../../src/lib/prisma";
 import { parseDateKey, venueToday } from "@/lib/venue-time";
+import { hourlyPrices } from "@/lib/pricing";
+import { getPriceSettings } from "@/lib/price-settings";
 
 function getActivity(value: string | null) {
   return value === "PICKLEBALL" ? "PICKLEBALL" : "FUTSAL";
@@ -24,6 +26,8 @@ export async function GET(req: Request) {
     const courtNumber = getCourtNumber(searchParams.get("court"), activity);
 
     const targetDate = parseDateKey(dateParam) ?? venueToday();
+    // Load prices alongside availability instead of after it.
+    const pricesPromise = getPriceSettings();
 
     const bookingSlots = await prisma.bookingSlot.findMany({
       where: {
@@ -72,6 +76,8 @@ export async function GET(req: Request) {
       blockedSlots,
       activity,
       courtNumber,
+      // NPR for each one-hour slot, keyed by its start hour.
+      prices: hourlyPrices(await pricesPromise, activity),
     });
   } catch (error: unknown) {
     console.error("GET_SLOTS_ERROR", error);

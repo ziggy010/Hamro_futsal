@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../../../src/lib/prisma";
 import { requireAdmin } from "../../../../../src/lib/require-admin";
-import { getHourlyRate, type ActivityType } from "../../../../../lib/pricing";
+import { priceForHour, type ActivityType } from "../../../../../lib/pricing";
+import { getPriceSettings } from "@/lib/price-settings";
 import { getErrorMessage, isUnauthorizedError } from "@/lib/utils/error-message";
 import { storedDateKey, venueDateTime } from "@/lib/venue-time";
 import { weeklyBookingDates } from "@/lib/weekly-booking";
@@ -71,7 +72,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Weekly bookings must start at an upcoming hour" }, { status: 400 });
     }
 
-    const hourlyRate = getHourlyRate(activity);
+    const hourlyRate = priceForHour(await getPriceSettings(), activity, startHour);
     const seriesId = repeatWeeks > 1 ? randomUUID() : null;
     const result = await prisma.$transaction(async (tx) => {
       const [existingSlot, existingBlock] = await Promise.all([

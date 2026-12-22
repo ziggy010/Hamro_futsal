@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import StatePanel from "@/components/ui/state-panel";
 import SalesInsights from "@/components/admin/sales-insights";
+import ExportBookings from "@/components/admin/export-bookings";
 
 type Booking = {
   id: string;
@@ -205,6 +206,10 @@ export default function AdminSalesPage() {
 
         <div style={{ marginTop: "2.5rem" }}>
           <SalesInsights />
+        </div>
+
+        <div style={{ marginTop: "2.5rem" }}>
+          <ExportBookings />
         </div>
       </section>
     </main>

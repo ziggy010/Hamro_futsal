@@ -17,8 +17,12 @@ const FEATURES = [
   { n: "04", label: "Garden Lounge", x: 70, y: 39 },
 ];
 
-const STEPS = [
-  { n: "01", label: "Pick your slot",    text: "Choose futsal at NPR 1,200 per hour or pickleball at NPR 800 per court hour." },
+export type HomePrices = { futsal: number; pickleball: number; from: number };
+
+const npr = (value: number) => value.toLocaleString("en-US");
+
+const steps = (prices: HomePrices) => [
+  { n: "01", label: "Pick your slot",    text: `Choose futsal from NPR ${npr(prices.futsal)} per hour or pickleball from NPR ${npr(prices.pickleball)} per court hour.` },
   { n: "02", label: "Reserve online",    text: "Add your contact details and lock the selected time for your squad. No payment yet." },
   { n: "03", label: "Show up and play",  text: "Your slot is held. Pay on arrival at the venue — card or cash, your call." },
 ];
@@ -29,13 +33,13 @@ const CAFE_POINTS = [
   "A proper spot for a debrief after the final whistle.",
 ];
 
-const MARQUEE_ITEMS = [
+const marqueeItems = (prices: HomePrices) => [
   <><span className="star">★</span> Bhaktapur · Nepal</>,
   <>Futsal &amp; café — est. 2024</>,
   <><span className="star">★</span> Daily 6 AM — 10 PM</>,
   <>Book your preferred time online</>,
   <><span className="star">★</span> Floodlit pitch — clean turf</>,
-  <>Pay at venue · Rates from NPR 800 / hr</>,
+  <>Pay at venue · Rates from NPR {npr(prices.from)} / hr</>,
 ];
 
 /* ── firefly seed helper ─────────────────────────────────────────── */
@@ -44,7 +48,7 @@ function seedRand(i: number) {
 }
 
 /* ── AerialMonitor ───────────────────────────────────────────────── */
-function AerialMonitor({ motionPaused }: { motionPaused: boolean }) {
+function AerialMonitor({ motionPaused, futsalPrice }: { motionPaused: boolean; futsalPrice: number }) {
   const [active, setActive] = useState(0);
   const [auto, setAuto] = useState(true);
 
@@ -144,7 +148,7 @@ function AerialMonitor({ motionPaused }: { motionPaused: boolean }) {
         <div className="hero-aerial-quickbook">
           <div className="hero-aerial-qb-head">
             <span><b>Futsal</b></span>
-            <span className="hero-aerial-qb-peak">NPR 1,200 / HR</span>
+            <span className="hero-aerial-qb-peak">NPR {npr(futsalPrice)} / HR</span>
           </div>
           <div className="hero-aerial-qb-slots">
             <Link href="/book" className="hero-aerial-qb-slot">
@@ -159,7 +163,7 @@ function AerialMonitor({ motionPaused }: { motionPaused: boolean }) {
 }
 
 /* ── main component ──────────────────────────────────────────────── */
-export default function HomeClient() {
+export default function HomeClient({ prices }: { prices: HomePrices }) {
   const reducedMotion = useReducedMotion();
   const [motionPaused, setMotionPaused] = useState(false);
   // Stop the hero's looping animations while it's scrolled out of view.
@@ -252,20 +256,20 @@ export default function HomeClient() {
               </div>
               <div className="hero-stat">
                 <dt>From / hr</dt>
-                <dd><span className="npr">NPR</span><b>800</b></dd>
+                <dd><span className="npr">NPR</span><b>{npr(prices.from)}</b></dd>
               </div>
             </dl>
           </div>
 
           {/* right: aerial monitor */}
-          <AerialMonitor motionPaused={isPaused} />
+          <AerialMonitor motionPaused={isPaused} futsalPrice={prices.futsal} />
         </div>
 
         {/* ambient marquee */}
         <div className="home-hero-marquee" aria-hidden="true">
           <div className="home-hero-marquee-track">
             {[0, 1].map((dup) =>
-              MARQUEE_ITEMS.map((item, i) => (
+              marqueeItems(prices).map((item, i) => (
                 <span key={`${dup}-${i}`} className="home-hero-marquee-item">{item}</span>
               ))
             )}
@@ -294,7 +298,7 @@ export default function HomeClient() {
 
         <div className="container">
           <div className="steps">
-            {STEPS.map((s, i) => (
+            {steps(prices).map((s, i) => (
               <FadeIn key={s.n} delay={0.08 + i * 0.14} className="step">
                 <div className="step-num">{s.n}</div>
                 <div className="step-title">{s.label}</div>

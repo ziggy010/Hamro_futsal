@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowLeft, CheckCircle2 } from "lucide-react";
 import FadeIn from "@/components/ui/fade-in";
 import { useSession } from "next-auth/react";
+import InlineAccount from "@/components/booking/inline-account";
 import { getErrorMessage } from "@/lib/utils/error-message";
 
 type Slot = {
@@ -78,7 +79,7 @@ export default function BookingDetailsClient({
   courtNumber,
 }: Props) {
   const router = useRouter();
-  const { data: session, status } = useSession();
+  const { data: session, status, update: updateSession } = useSession();
   const [fullName, setFullName] = useState(initialUser?.name || "");
   const [phone, setPhone] = useState(initialUser?.phone || "");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -401,7 +402,7 @@ export default function BookingDetailsClient({
                 </div>
 
                 <p style={{ fontSize: "13px", color: "var(--fg-dim)", lineHeight: 1.65, maxWidth: "52ch" }}>
-                  Sign-in is required before confirming. Payment is collected at the venue, not online.
+                  You need an account to confirm; create one or sign in below. Payment is collected at the venue, not online.
                 </p>
               </div>
             </FadeIn>
@@ -580,33 +581,7 @@ export default function BookingDetailsClient({
                     <span className="btn-icon-wrap"><ArrowRight size={13} /></span>
                   </button>
                 ) : (
-                  <button
-                    className="btn btn-primary btn-lg"
-                    style={{ width: "100%", boxShadow: "0 10px 30px rgba(184,255,59,0.16)" }}
-                    onClick={() => {
-                      const currentUrl =
-                        typeof window !== "undefined"
-                          ? window.location.pathname + window.location.search
-                          : "/book/details";
-                      router.push(`/login?callbackUrl=${encodeURIComponent(currentUrl)}`);
-                    }}
-                  >
-                    Sign in to continue
-                    <span className="btn-icon-wrap"><ArrowRight size={13} /></span>
-                  </button>
-                )}
-
-                {!session?.user && status !== "loading" && (
-                  <p
-                    style={{
-                      textAlign: "center",
-                      fontSize: "13px",
-                      color: "var(--fg-dim)",
-                      lineHeight: 1.5,
-                    }}
-                  >
-                    We&apos;ll bring you back here right after sign-in.
-                  </p>
+                  <InlineAccount fullName={fullName} phone={phone} onSignedIn={() => updateSession()} />
                 )}
 
                 <Link

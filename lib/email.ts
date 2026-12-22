@@ -13,6 +13,27 @@ export function emailConfigured() {
     !["gmail.com", "yahoo.com", "outlook.com", "hotmail.com"].includes(sender));
 }
 
+export type BatchEmail = { to: string; subject: string; message: EmailMessage };
+
+/** Sends up to 100 emails in one Resend request (avoids its per-second limit). */
+export async function sendEmailBatch(emails: BatchEmail[], idempotencyKey?: string) {
+  if (!emailConfigured()) throw new Error("EMAIL_NOT_CONFIGURED");
+  if (emails.length === 0) return;
+  if (emails.length > 100) throw new Error("EMAIL_BATCH_TOO_LARGE");
+  const response = await fetch("https://api.resend.com/emails/batch", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+    },
+    body: JSON.stringify(emails.map(({ to, subject, message }) => ({
+      from: process.env.EMAIL_FROM, to: [to], subject, html: message.html, text: message.text,
+    }))),
+  });
+  if (!response.ok) throw new Error(`EMAIL_SEND_FAILED_${response.status}`);
+}
+
 export async function sendEmail(to: string, subject: string, message: EmailMessage, idempotencyKey?: string) {
   if (!emailConfigured()) throw new Error("EMAIL_NOT_CONFIGURED");
   const response = await fetch("https://api.resend.com/emails", {
@@ -29,21 +50,42 @@ export async function sendEmail(to: string, subject: string, message: EmailMessa
 
 /* ── Layout ─────────────────────────────────────────────────────────────
    Email clients ignore most modern CSS, so everything is tables and inline
-   styles. Images are served from the site itself (public/email/). */
+   styles. Images are served from the site itself (public/email/).
+
+   The design is light by default. Apps that force dark mode (Gmail, Outlook)
+   invert light emails cleanly but mangle dark ones, so light is the safe base.
+   Apps that honour prefers-color-scheme (Apple Mail, iOS Mail) get a proper
+   dark version through the sy-* classes below. */
 
 const COLORS = {
-  page: "#0B0F14",
-  card: "#11161D",
-  panel: "#171D26",
-  line: "#232B36",
-  text: "#F5F7FB",
-  body: "#C9D2DC",
-  muted: "#8190A3",
+  page: "#EEF1F4",
+  card: "#FFFFFF",
+  panel: "#F5F7F9",
+  line: "#E1E6EB",
+  text: "#0B0F14",
+  body: "#3A4552",
+  muted: "#66707D",
   accent: "#B8FF3B",
   accentInk: "#0B0F14",
+  accentText: "#3D7A00",
+  header: "#0B0F14",
 };
 
 const FONT = "'Geist', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif";
+
+const DARK_CSS = `
+  @media (prefers-color-scheme: dark) {
+    .sy-page { background: #0B0F14 !important; }
+    .sy-card { background: #11161D !important; border-color: #232B36 !important; }
+    .sy-panel { background: #171D26 !important; border-color: #232B36 !important; }
+    .sy-line { border-color: #232B36 !important; }
+    .sy-text { color: #F5F7FB !important; }
+    .sy-body { color: #C9D2DC !important; }
+    .sy-muted, .sy-muted a { color: #8190A3 !important; }
+    .sy-accent { color: #B8FF3B !important; }
+    .sy-ghost { background: #11161D !important; border-color: #2E3743 !important; }
+    .sy-ghost a { color: #F5F7FB !important; }
+  }`;
 
 function siteUrl(path = "") {
   const base = (process.env.AUTH_URL || "https://www.strikeyard.com.np").replace(/\/+$/, "");
@@ -53,52 +95,59 @@ function siteUrl(path = "") {
 function button(href: string, label: string, variant: "primary" | "ghost" = "primary") {
   const primary = variant === "primary";
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="display:inline-table;margin:0 8px 10px 0;">
-  <tr><td align="center" bgcolor="${primary ? COLORS.accent : COLORS.card}" style="border-radius:999px;${primary ? "" : `border:1px solid ${COLORS.line};`}">
+  <tr><td align="center" ${primary ? "" : 'class="sy-ghost" '}bgcolor="${primary ? COLORS.accent : COLORS.card}" style="border-radius:999px;${primary ? "" : `border:1px solid ${COLORS.line};`}">
     <a href="${escapeHtml(href)}" target="_blank" style="display:inline-block;padding:14px 26px;font-family:${FONT};font-size:15px;font-weight:600;line-height:1;color:${primary ? COLORS.accentInk : COLORS.text};text-decoration:none;border-radius:999px;">${escapeHtml(label)}</a>
   </td></tr>
 </table>`;
 }
 
-function layout(options: { preheader: string; heroImage: string; heroAlt: string; body: string }) {
-  const { preheader, heroImage, heroAlt, body } = options;
+function layout(options: { preheader: string; heroImage: string; heroAlt: string; body: string; brandRow?: boolean }) {
+  const { preheader, heroImage, heroAlt, body, brandRow = true } = options;
+  // A dark strip with the logo, for emails whose photo doesn't carry the brand.
+  const brand = brandRow
+    ? `<tr><td bgcolor="${COLORS.header}" style="background:${COLORS.header};padding:16px 24px;border-radius:20px 20px 0 0;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td style="padding-right:12px;"><img src="${siteUrl("/email/logo.png")}" width="36" height="36" alt="" style="display:block;border:0;border-radius:9px;"></td>
+          <td style="font-family:${FONT};">
+            <div style="font-size:14px;font-weight:700;letter-spacing:0.08em;color:#F5F7FB;">STRIKE YARD</div>
+            <div style="font-size:12px;color:#8190A3;padding-top:2px;">Futsal · Pickleball · Bhaktapur</div>
+          </td>
+        </tr></table>
+      </td></tr>`
+    : "";
+  const heroRadius = brandRow ? "0" : "20px 20px 0 0";
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
 <title>Strike Yard</title>
 <style>
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
   @media (max-width: 620px) {
     .sy-pad { padding-left: 22px !important; padding-right: 22px !important; }
     .sy-title { font-size: 28px !important; }
   }
+  ${DARK_CSS}
 </style>
 </head>
-<body style="margin:0;padding:0;background:${COLORS.page};">
+<body class="sy-page" style="margin:0;padding:0;background:${COLORS.page};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.page}" style="background:${COLORS.page};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="sy-page" bgcolor="${COLORS.page}" style="background:${COLORS.page};">
   <tr><td align="center" style="padding:28px 12px 40px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="sy-card" bgcolor="${COLORS.card}" style="max-width:600px;background:${COLORS.card};border:1px solid ${COLORS.line};border-radius:20px;">
+      ${brand}
+      <tr><td style="padding:0;line-height:0;">
+        <img src="${siteUrl(heroImage)}" width="600" alt="${escapeHtml(heroAlt)}" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:${heroRadius};">
+      </td></tr>
+      <tr><td class="sy-pad sy-body" style="padding:34px 40px 36px;font-family:${FONT};color:${COLORS.body};font-size:15px;line-height:1.65;">
+        ${body}
+      </td></tr>
+    </table>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
-      <tr><td style="padding:0 4px 18px;">
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-          <td style="padding-right:12px;"><img src="${siteUrl("/email/logo.png")}" width="40" height="40" alt="" style="display:block;border:0;border-radius:10px;"></td>
-          <td style="font-family:${FONT};">
-            <div style="font-size:15px;font-weight:700;letter-spacing:0.08em;color:${COLORS.text};">STRIKE YARD</div>
-            <div style="font-size:12px;color:${COLORS.muted};padding-top:2px;">Futsal · Pickleball · Bhaktapur</div>
-          </td>
-        </tr></table>
-      </td></tr>
-      <tr><td bgcolor="${COLORS.card}" style="background:${COLORS.card};border:1px solid ${COLORS.line};border-radius:20px;overflow:hidden;">
-        <img src="${siteUrl(heroImage)}" width="600" alt="${escapeHtml(heroAlt)}" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:20px 20px 0 0;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-          <tr><td class="sy-pad" style="padding:34px 40px 36px;font-family:${FONT};color:${COLORS.body};font-size:15px;line-height:1.65;">
-            ${body}
-          </td></tr>
-        </table>
-      </td></tr>
-      <tr><td align="center" style="padding:26px 16px 0;font-family:${FONT};font-size:12px;line-height:1.7;color:${COLORS.muted};">
+      <tr><td align="center" class="sy-muted" style="padding:24px 16px 0;font-family:${FONT};font-size:12px;line-height:1.7;color:${COLORS.muted};">
         Strike Yard · Bhaktapur-10, Bhaktapur · Open daily 6 AM to 10 PM<br>
         <a href="tel:${CONTACT_PHONE}" style="color:${COLORS.muted};text-decoration:underline;">${CONTACT_PHONE}</a> ·
         <a href="${CONTACT_WHATSAPP_HREF}" style="color:${COLORS.muted};text-decoration:underline;">WhatsApp</a> ·
@@ -113,11 +162,15 @@ function layout(options: { preheader: string; heroImage: string; heroAlt: string
 }
 
 function eyebrow(text: string) {
-  return `<div style="font-size:12px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:${COLORS.accent};margin:0 0 10px;">${escapeHtml(text)}</div>`;
+  return `<div class="sy-accent" style="font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${COLORS.accentText};margin:0 0 10px;">${escapeHtml(text)}</div>`;
 }
 
 function title(text: string) {
-  return `<h1 class="sy-title" style="margin:0 0 14px;font-family:${FONT};font-size:32px;line-height:1.15;font-weight:700;letter-spacing:-0.02em;color:${COLORS.text};">${text}</h1>`;
+  return `<h1 class="sy-title sy-text" style="margin:0 0 14px;font-family:${FONT};font-size:32px;line-height:1.15;font-weight:700;letter-spacing:-0.02em;color:${COLORS.text};">${text}</h1>`;
+}
+
+function muted(html: string, style = "") {
+  return `<p class="sy-muted" style="margin:0;font-size:13px;color:${COLORS.muted};${style}">${html}</p>`;
 }
 
 /* ── Sign-up verification ───────────────────────────────────────────── */
@@ -125,16 +178,19 @@ function title(text: string) {
 export function verificationEmail(url: string): EmailMessage {
   const html = layout({
     preheader: "Confirm your email to start booking at Strike Yard.",
-    heroImage: "/email/hero-aerial.jpg",
-    heroAlt: "Strike Yard at dusk: futsal pitch, pickleball courts and garden",
+    heroImage: "/email/hero-brand.jpg",
+    heroAlt: "Strike Yard: futsal, pickleball and beer garden",
+    brandRow: false,
     body: `
       ${eyebrow("Welcome to Strike Yard")}
       ${title("Confirm your email")}
       <p style="margin:0 0 26px;">You're one tap away. Confirm this is your email and your account is ready to book futsal and pickleball.</p>
       ${button(url, "Verify email")}
-      <p style="margin:18px 0 0;font-size:13px;color:${COLORS.muted};">This link expires in 24 hours. If the button doesn't work, copy this link into your browser:</p>
-      <p style="margin:6px 0 0;font-size:12px;line-height:1.5;word-break:break-all;"><a href="${escapeHtml(url)}" style="color:${COLORS.body};">${escapeHtml(url)}</a></p>
-      <p style="margin:24px 0 0;padding-top:18px;border-top:1px solid ${COLORS.line};font-size:13px;color:${COLORS.muted};">Didn't sign up? You can ignore this email; no account will be activated.</p>`,
+      ${muted("This link expires in 24 hours. If the button doesn't work, copy this link into your browser:", "margin-top:18px;")}
+      <p style="margin:6px 0 0;font-size:12px;line-height:1.5;word-break:break-all;"><a href="${escapeHtml(url)}" class="sy-body" style="color:${COLORS.body};">${escapeHtml(url)}</a></p>
+      <div class="sy-line" style="margin-top:24px;padding-top:18px;border-top:1px solid ${COLORS.line};">
+        ${muted("Didn't sign up? You can ignore this email; no account will be activated.")}
+      </div>`,
   });
   const text = [
     "Welcome to Strike Yard",
@@ -143,6 +199,38 @@ export function verificationEmail(url: string): EmailMessage {
     url,
     "",
     "This link expires in 24 hours. Didn't sign up? Ignore this email.",
+    "",
+    `Strike Yard · Bhaktapur-10, Bhaktapur · ${CONTACT_PHONE}`,
+  ].join("\n");
+  return { html, text };
+}
+
+/* ── Password reset ─────────────────────────────────────────────────── */
+
+export function passwordResetEmail(url: string): EmailMessage {
+  const html = layout({
+    preheader: "Reset your Strike Yard password. The link works for 1 hour.",
+    heroImage: "/email/hero-brand.jpg",
+    heroAlt: "Strike Yard: futsal, pickleball and beer garden",
+    brandRow: false,
+    body: `
+      ${eyebrow("Password reset")}
+      ${title("Choose a new password")}
+      <p style="margin:0 0 26px;">Someone asked to reset the password for your Strike Yard account. If it was you, choose a new one below.</p>
+      ${button(url, "Reset password")}
+      ${muted("This link works for 1 hour and only once. If the button doesn't work, copy this link into your browser:", "margin-top:18px;")}
+      <p style="margin:6px 0 0;font-size:12px;line-height:1.5;word-break:break-all;"><a href="${escapeHtml(url)}" class="sy-body" style="color:${COLORS.body};">${escapeHtml(url)}</a></p>
+      <div class="sy-line" style="margin-top:24px;padding-top:18px;border-top:1px solid ${COLORS.line};">
+        ${muted("Didn't ask for this? Ignore this email; your password stays the same.")}
+      </div>`,
+  });
+  const text = [
+    "Reset your Strike Yard password",
+    "",
+    "Choose a new password here (works for 1 hour, once):",
+    url,
+    "",
+    "Didn't ask for this? Ignore this email; your password stays the same.",
     "",
     `Strike Yard · Bhaktapur-10, Bhaktapur · ${CONTACT_PHONE}`,
   ].join("\n");
@@ -191,13 +279,13 @@ export function bookingEmail(booking: BookingEmailInput): EmailMessage {
   const firstName = booking.user?.name?.trim().split(/\s+/)[0];
   const row = (label: string, value: string, strong = false) => `
     <tr>
-      <td style="padding:12px 0;border-bottom:1px solid ${COLORS.line};font-size:13px;color:${COLORS.muted};width:38%;vertical-align:top;">${escapeHtml(label)}</td>
-      <td style="padding:12px 0;border-bottom:1px solid ${COLORS.line};font-size:15px;color:${COLORS.text};font-weight:${strong ? 700 : 500};text-align:right;">${escapeHtml(value)}</td>
+      <td class="sy-muted sy-line" style="padding:12px 0;border-bottom:1px solid ${COLORS.line};font-size:13px;color:${COLORS.muted};width:38%;vertical-align:top;">${escapeHtml(label)}</td>
+      <td class="sy-text sy-line" style="padding:12px 0;border-bottom:1px solid ${COLORS.line};font-size:15px;color:${COLORS.text};font-weight:${strong ? 700 : 500};text-align:right;">${escapeHtml(value)}</td>
     </tr>`;
   const tip = (n: string, text: string) => `
     <tr>
-      <td style="width:28px;padding:6px 0;vertical-align:top;font-size:12px;font-weight:700;color:${COLORS.accent};">${n}</td>
-      <td style="padding:6px 0;font-size:14px;color:${COLORS.body};">${text}</td>
+      <td class="sy-accent" style="width:28px;padding:6px 0;vertical-align:top;font-size:12px;font-weight:700;color:${COLORS.accentText};">${n}</td>
+      <td class="sy-body" style="padding:6px 0;font-size:14px;color:${COLORS.body};">${text}</td>
     </tr>`;
 
   const html = layout({
@@ -209,19 +297,19 @@ export function bookingEmail(booking: BookingEmailInput): EmailMessage {
       ${title(`You're booked${firstName ? `, ${escapeHtml(firstName)}` : ""}.`)}
       <p style="margin:0 0 24px;">Your slot is held. Here are the details; show this email at the desk if you like.</p>
 
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panel}" style="background:${COLORS.panel};border:1px solid ${COLORS.line};border-radius:16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="sy-panel" bgcolor="${COLORS.panel}" style="background:${COLORS.panel};border:1px solid ${COLORS.line};border-radius:16px;">
         <tr><td style="padding:22px 24px 6px;">
-          <div style="font-size:12px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:${COLORS.muted};">${escapeHtml(d.label)}</div>
-          <div style="font-size:24px;font-weight:700;letter-spacing:-0.01em;color:${COLORS.text};padding-top:6px;">${escapeHtml(d.time)}</div>
-          <div style="font-size:15px;color:${COLORS.body};padding-top:2px;">${escapeHtml(d.date)}</div>
+          <div class="sy-muted" style="font-size:12px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:${COLORS.muted};">${escapeHtml(d.label)}</div>
+          <div class="sy-text" style="font-size:24px;font-weight:700;letter-spacing:-0.01em;color:${COLORS.text};padding-top:6px;">${escapeHtml(d.time)}</div>
+          <div class="sy-body" style="font-size:15px;color:${COLORS.body};padding-top:2px;">${escapeHtml(d.date)}</div>
         </td></tr>
         <tr><td style="padding:8px 24px 14px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-family:${FONT};">
             ${row("Duration", d.duration)}
             ${row("Booking ref", d.reference)}
             <tr>
-              <td style="padding:14px 0 6px;font-size:13px;color:${COLORS.muted};">Total, pay at venue</td>
-              <td style="padding:14px 0 6px;font-size:20px;color:${COLORS.accent};font-weight:700;text-align:right;">${escapeHtml(d.total)}</td>
+              <td class="sy-muted" style="padding:14px 0 6px;font-size:13px;color:${COLORS.muted};">Total, pay at venue</td>
+              <td class="sy-text" style="padding:14px 0 6px;font-size:20px;color:${COLORS.text};font-weight:700;text-align:right;">${escapeHtml(d.total)}</td>
             </tr>
           </table>
         </td></tr>
@@ -232,12 +320,12 @@ export function bookingEmail(booking: BookingEmailInput): EmailMessage {
         ${button(siteUrl("/account"), "View my bookings", "ghost")}
       </div>
 
-      <div style="margin-top:22px;padding-top:20px;border-top:1px solid ${COLORS.line};">
-        <div style="font-size:14px;font-weight:600;color:${COLORS.text};margin-bottom:6px;">Good to know</div>
+      <div class="sy-line" style="margin-top:22px;padding-top:20px;border-top:1px solid ${COLORS.line};">
+        <div class="sy-text" style="font-size:14px;font-weight:600;color:${COLORS.text};margin-bottom:6px;">Good to know</div>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-family:${FONT};">
           ${tip("01", "Arrive 10 minutes early to change and warm up.")}
           ${tip("02", "Pay at the venue when you arrive, cash or card.")}
-          ${tip("03", `Plans changed? Cancel from <a href="${siteUrl("/account")}" style="color:${COLORS.text};">your account</a> up to 5 hours before the game.`)}
+          ${tip("03", `Plans changed? Cancel from <a href="${siteUrl("/account")}" class="sy-text" style="color:${COLORS.text};">your account</a> up to 5 hours before the game.`)}
         </table>
       </div>`,
   });
@@ -256,6 +344,52 @@ export function bookingEmail(booking: BookingEmailInput): EmailMessage {
     "Arrive 10 minutes early. Cancel from your account up to 5 hours before the game.",
     "",
     `Strike Yard · Bhaktapur-10, Bhaktapur · ${CONTACT_PHONE}`,
+  ].join("\n");
+  return { html, text };
+}
+
+/* ── Game reminder (sent the evening before) ────────────────────────── */
+
+export function reminderEmail(booking: BookingEmailInput): EmailMessage {
+  const d = bookingDetails(booking);
+  const firstName = booking.user?.name?.trim().split(/\s+/)[0];
+  const html = layout({
+    preheader: `Tomorrow: ${d.game}, ${d.time} at Strike Yard.`,
+    heroImage: "/email/hero-pitch.jpg",
+    heroAlt: "Football and boot on a floodlit pitch at night",
+    body: `
+      ${eyebrow("Game tomorrow")}
+      ${title(`See you tomorrow${firstName ? `, ${escapeHtml(firstName)}` : ""}.`)}
+      <p style="margin:0 0 24px;">A quick reminder of your booking at Strike Yard.</p>
+
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="sy-panel" bgcolor="${COLORS.panel}" style="background:${COLORS.panel};border:1px solid ${COLORS.line};border-radius:16px;">
+        <tr><td style="padding:22px 24px;">
+          <div class="sy-muted" style="font-size:12px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:${COLORS.muted};">${escapeHtml(d.label)}</div>
+          <div class="sy-text" style="font-size:24px;font-weight:700;letter-spacing:-0.01em;color:${COLORS.text};padding-top:6px;">${escapeHtml(d.time)}</div>
+          <div class="sy-body" style="font-size:15px;color:${COLORS.body};padding-top:2px;">${escapeHtml(d.date)}</div>
+          <div class="sy-muted" style="font-size:13px;color:${COLORS.muted};padding-top:12px;">${escapeHtml(d.total)}, pay at the venue · Ref ${escapeHtml(d.reference)}</div>
+        </td></tr>
+      </table>
+
+      <div style="padding-top:26px;">
+        ${button(CONTACT_MAPS_URL, "Get directions")}
+        ${button(siteUrl("/account"), "Manage booking", "ghost")}
+      </div>
+      <div class="sy-line" style="margin-top:22px;padding-top:18px;border-top:1px solid ${COLORS.line};">
+        ${muted("Can't make it? Cancel from your account up to 5 hours before the game so someone else can play.")}
+      </div>`,
+  });
+  const text = [
+    `See you tomorrow${firstName ? `, ${firstName}` : ""}.`,
+    "",
+    d.label,
+    `${d.date}, ${d.time}`,
+    `${d.total}, pay at the venue · Ref ${d.reference}`,
+    "",
+    `Directions: ${CONTACT_MAPS_URL}`,
+    `Manage booking: ${siteUrl("/account")}`,
+    "",
+    "Can't make it? Cancel from your account up to 5 hours before the game.",
   ].join("\n");
   return { html, text };
 }

@@ -3,8 +3,14 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 
 export async function GET(req: Request) {
-  const token = new URL(req.url).searchParams.get("token");
+  const params = new URL(req.url).searchParams;
+  const token = params.get("token");
   const destination = new URL("/login", process.env.AUTH_URL || req.url);
+  // Send people back to the booking they were making, if they came from one.
+  const callbackUrl = params.get("callbackUrl");
+  if (callbackUrl?.startsWith("/book/") && !callbackUrl.startsWith("//")) {
+    destination.searchParams.set("callbackUrl", callbackUrl);
+  }
   if (!token || !/^[0-9a-f]{64}$/.test(token)) {
     destination.searchParams.set("verification", "invalid");
     return NextResponse.redirect(destination);

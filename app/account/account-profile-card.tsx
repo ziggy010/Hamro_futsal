@@ -167,7 +167,6 @@ export default function AccountProfileCard({
         <div>
           <RowLabel>Email</RowLabel>
           <p style={{ fontSize: "16px", fontWeight: 600, color: "var(--fg)" }}>{initialEmail || "No email"}</p>
-          <p style={{ fontSize: "12px", color: "var(--fg-dim)", marginTop: 3 }}>Email editing coming soon.</p>
         </div>
       </div>
 

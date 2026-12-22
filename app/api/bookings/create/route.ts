@@ -3,7 +3,8 @@ import { prisma } from "../../../../src/lib/prisma";
 import { Prisma as PrismaClient } from "@prisma/client";
 import { auth } from "../../../../auth";
 import { getOpenGameCutoffTime } from "../../../../lib/open-game-cutoff";
-import { getHourlyRate, type ActivityType } from "../../../../lib/pricing";
+import { priceForHour, type ActivityType } from "../../../../lib/pricing";
+import { getPriceSettings } from "@/lib/price-settings";
 import { OPEN_GAMES_ENABLED } from "../../../../lib/features";
 import { bookingEmail, emailConfigured, sendEmail } from "@/lib/email";
 import { clientIp, rateLimited } from "@/lib/rate-limit";
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
     const { name, phone, bookingDate, bookingType, playersCount, slots } = body;
     const activity: ActivityType = body.activity === "PICKLEBALL" ? "PICKLEBALL" : "FUTSAL";
     const courtNumber = activity === "PICKLEBALL" ? Number(body.courtNumber) : 1;
-    const hourlyRate = getHourlyRate(activity);
+    const prices = await getPriceSettings();
 
     if (!Number.isInteger(courtNumber) || courtNumber < 1 || courtNumber > 2) {
       return NextResponse.json({ error: "Please choose a valid court" }, { status: 400 });
@@ -58,14 +59,11 @@ export async function POST(req: Request) {
 
     const safeName = name?.trim() || "";
     const safePhone = phone?.trim() || "";
-    const normalizedSlots = normalizeSlots(slots || [], hourlyRate);
+    const normalizedSlots = normalizeSlots(slots || [], (hour) => priceForHour(prices, activity, hour));
     const safePlayersCount = bookingType === "PRIVATE"
       ? activity === "PICKLEBALL" ? 4 : 10
       : Number(playersCount);
-    const expectedTotal = normalizedSlots.reduce(
-      (sum) => sum + hourlyRate,
-      0,
-    );
+    const expectedTotal = normalizedSlots.reduce((sum, slot) => sum + slot.price, 0);
 
     if (
       !safeName ||
@@ -209,7 +207,7 @@ export async function POST(req: Request) {
                 slotDate: normalizedDate,
                 startHour: slot.startHour,
                 endHour: slot.endHour,
-                price: hourlyRate,
+                price: slot.price,
                 activity,
                 courtNumber,
               })),
@@ -285,7 +283,7 @@ export async function POST(req: Request) {
 
     if (errorMessage === "INVALID_SLOT_PRICE") {
       return NextResponse.json(
-        { error: "Selected slot pricing is invalid. Please choose again." },
+        { error: "Prices have changed since you picked this time. Please choose it again." },
         { status: 400 },
       );
     }

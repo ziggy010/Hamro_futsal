@@ -48,18 +48,18 @@ enum ActivityType {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  name         String
-  phone        String?  @unique
-  email        String?  @unique
-  passwordHash String?
+  id              String    @id @default(cuid())
+  name            String
+  phone           String?   @unique
+  email           String?   @unique
+  passwordHash    String?
   emailVerifiedAt DateTime?
-  role         UserRole @default(USER)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  role            UserRole  @default(USER)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  bookings      Booking[]
-  openGameJoins OpenGameParticipant[]
+  bookings           Booking[]
+  openGameJoins      OpenGameParticipant[]
   verificationTokens EmailVerificationToken[]
 }
 
@@ -178,4 +178,11 @@ model SlotBlock {
   @@index([blockDate])
   @@index([startHour, endHour])
   @@index([blockDate, activity, courtNumber])
+}
+
+// Venue settings edited from the admin screens (e.g. key "prices").
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
 }

@@ -50,3 +50,24 @@ test("confirmation lists activity, court, venue date, time range, payment and di
   assert.doesNotMatch(html, /<script>/);
   assert.match(text, /7:00 PM – 9:00 PM/);
 });
+
+test("CSV cells are quoted and can't run as spreadsheet formulas", async () => {
+  const { csvCell, toCsv } = await import("../lib/csv");
+  assert.equal(csvCell('He said "hi", then left'), '"He said ""hi"", then left"');
+  assert.equal(csvCell("=HYPERLINK(\"x\")"), "\"'=HYPERLINK(\"\"x\"\")\"");
+  assert.equal(csvCell(null), "");
+  assert.ok(toCsv([["a", 1]]).startsWith("\uFEFFa,1"));
+});
+
+test("reminder email names the game and time", async () => {
+  const { reminderEmail } = await import("../lib/email");
+  const { html, text } = reminderEmail({
+    id: "booking_reminder_1",
+    bookingDate: "2026-12-26T00:00:00.000Z",
+    totalPrice: 1200,
+    user: { name: "Aarav Shrestha" },
+    slots: [{ startHour: 7, endHour: 8, activity: "FUTSAL", courtNumber: 1 }],
+  });
+  assert.match(html, /See you tomorrow, Aarav\./);
+  assert.match(text, /7:00 AM – 8:00 AM/);
+});

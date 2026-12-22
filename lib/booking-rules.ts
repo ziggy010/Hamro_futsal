@@ -1,6 +1,8 @@
 export type IncomingSlot = { startHour: number; endHour: number; price: number };
 
-export function normalizeSlots(slots: IncomingSlot[], hourlyRate: number) {
+/** `price` is the expected NPR for a slot: a flat number, or a function of its start hour. */
+export function normalizeSlots(slots: IncomingSlot[], price: number | ((startHour: number) => number)) {
+  const expected = typeof price === "number" ? () => price : price;
   const normalized = slots.map((slot) => ({
     startHour: Number(slot.startHour),
     endHour: Number(slot.endHour),
@@ -13,7 +15,7 @@ export function normalizeSlots(slots: IncomingSlot[], hourlyRate: number) {
         slot.startHour < 6 || slot.endHour > 22 || slot.endHour !== slot.startHour + 1) {
       throw new Error("INVALID_SLOT_SELECTION");
     }
-    if (slot.price !== hourlyRate) throw new Error("INVALID_SLOT_PRICE");
+    if (slot.price !== expected(slot.startHour)) throw new Error("INVALID_SLOT_PRICE");
   }
   if (normalized.length === 2 && normalized[1].startHour !== normalized[0].endHour) {
     throw new Error("INVALID_SLOT_SELECTION");

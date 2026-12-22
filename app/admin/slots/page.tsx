@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Phone } from "lucide-react";
 import RegularBookings from "@/components/admin/regular-bookings";
 import StatePanel from "@/components/ui/state-panel";
-import { getHourlyRate, type ActivityType } from "@/lib/pricing";
+import { DEFAULT_PRICES, priceForHour, type ActivityType } from "@/lib/pricing";
 import { getErrorMessage } from "@/lib/utils/error-message";
 import { venueDateKey, venueDateTime } from "@/lib/venue-time";
 import { weeklyBookingEndLabel } from "@/lib/weekly-booking";
@@ -117,7 +117,6 @@ export default function AdminSlotsPage() {
   const [repeatWeeks, setRepeatWeeks] = useState(1);
   const [view, setView] = useState<"schedule" | "regular">("schedule");
   const [selectedPeriod, setSelectedPeriod] = useState<TimePeriod>("morning");
-  const hourlyRate = getHourlyRate(activity);
 
   const weekDates = useMemo(() => Array.from({ length: 7 }).map((_, i) => addDays(weekStart, i)), [weekStart]);
   const targetDate = useMemo(() => format(selectedDate, "yyyy-MM-dd"), [selectedDate]);
@@ -146,7 +145,7 @@ export default function AdminSlotsPage() {
     loading,
     error,
     refresh: fetchSlots,
-  } = useAdminData<{ bookingSlots?: BookingSlotApi[]; blockedSlots?: SlotBlockApi[] }>(slotsUrl);
+  } = useAdminData<{ bookingSlots?: BookingSlotApi[]; blockedSlots?: SlotBlockApi[]; prices?: Record<number, number> }>(slotsUrl);
 
   const slots = useMemo<SlotRow[]>(() => {
     if (!slotsData) return [];
@@ -159,6 +158,7 @@ export default function AdminSlotsPage() {
       const bookingSlot = bookingSlots.find((s) => s.startHour === hour && s.endHour === hour + 1);
       const blockedSlot = blockedSlots.find((s) => s.startHour === hour && s.endHour === hour + 1);
       const base = { time: slotLabel(hour, hour + 1), startHour: hour, endHour: hour + 1 };
+      const hourlyRate = slotsData.prices?.[hour] ?? priceForHour(DEFAULT_PRICES, activity, hour);
       if (bookingSlot) {
         rows.push({
           ...base,
@@ -175,7 +175,7 @@ export default function AdminSlotsPage() {
       }
     }
     return rows;
-  }, [slotsData, targetDate, hourlyRate]);
+  }, [slotsData, targetDate, activity]);
 
   const handleBlock = async (slot: SlotRow) => {
     try {
@@ -211,7 +211,7 @@ export default function AdminSlotsPage() {
     setCustomerName("");
     setCustomerPhone("");
     setPaymentStatus("PENDING");
-    setPaidAmount(String(hourlyRate));
+    setPaidAmount(String(slot.price));
     setRepeatWeeks(1);
     setActionError("");
   };
@@ -763,8 +763,8 @@ export default function AdminSlotsPage() {
             <div className="mt-6 flex items-center justify-between gap-4 border-t border-white/10 pt-5">
               <div>
                 <span className="block text-[10px] uppercase tracking-[0.14em] text-[#8190A3]">{repeatWeeks > 1 ? "Per visit" : "Total"}</span>
-                <strong className="mt-1 block text-xl text-white">NPR {hourlyRate.toLocaleString()}</strong>
-                {repeatWeeks > 1 && <span className="mt-1 block text-xs text-[#94A3B8]">{repeatWeeks} visits · NPR {(hourlyRate * repeatWeeks).toLocaleString()} scheduled</span>}
+                <strong className="mt-1 block text-xl text-white">NPR {bookingSlot.price.toLocaleString()}</strong>
+                {repeatWeeks > 1 && <span className="mt-1 block text-xs text-[#94A3B8]">{repeatWeeks} visits · NPR {(bookingSlot.price * repeatWeeks).toLocaleString()} scheduled</span>}
               </div>
               <button
                 type="button"
