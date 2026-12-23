@@ -1,5 +1,15 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import AdminSidebarNav from "@/components/admin/admin-sidebar-nav";
+
+// Adding an admin page to the home screen installs its own app that opens on
+// Bookings. The file sits outside /admin because browsers fetch manifests
+// without cookies, and /admin redirects to the login page.
+export const metadata: Metadata = {
+  title: "Strike Yard Admin",
+  manifest: "/admin-app.webmanifest",
+  appleWebApp: { capable: true, title: "Yard Admin", statusBarStyle: "black" },
+};
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (

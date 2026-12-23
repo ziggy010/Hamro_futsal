@@ -3,13 +3,14 @@ import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { prisma } from "./src/lib/prisma";
 import { clientIp, rateLimited } from "./lib/rate-limit";
+import { SESSION_MAX_AGE, sessionExpired } from "./lib/session-policy";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   secret: process.env.AUTH_SECRET,
   session: {
     strategy: "jwt",
-    maxAge: 180 * 24 * 60 * 60,
+    maxAge: SESSION_MAX_AGE,
   },
   providers: [
     Credentials({
@@ -66,6 +67,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.name = user.name;
         token.email = user.email;
         token.role = (user as { role?: string }).role;
+      } else if (sessionExpired(token)) {
+        return null;
       }
 
       if (trigger === "update") {
