@@ -93,6 +93,7 @@ model Booking {
   paymentStatus PaymentStatus @default(PENDING)
   paidAt        DateTime?
   paidAmount    Int?
+  paymentMethod PaymentMethod?
   totalPrice    Int
   notes         String?
   createdAt     DateTime      @default(now())
@@ -161,6 +162,11 @@ model OpenGameParticipant {
 enum PaymentStatus {
   PENDING
   PAID
+}
+
+enum PaymentMethod {
+  CASH
+  QR
 }
 
 model SlotBlock {

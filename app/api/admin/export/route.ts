@@ -3,6 +3,7 @@ import { prisma } from "@/src/lib/prisma";
 import { requireAdmin } from "@/src/lib/require-admin";
 import { isUnauthorizedError } from "@/lib/utils/error-message";
 import { toCsv } from "@/lib/csv";
+import { PAYMENT_METHOD_LABEL } from "@/lib/payment";
 import { parseDateKey, storedDateKey, venueDateKey, venueDayRange } from "@/lib/venue-time";
 
 const MAX_DAYS = 366;
@@ -46,6 +47,7 @@ export async function GET(req: Request) {
         paymentStatus: true,
         totalPrice: true,
         paidAmount: true,
+        paymentMethod: true,
         paidAt: true,
         createdAt: true,
         seriesId: true,
@@ -56,7 +58,7 @@ export async function GET(req: Request) {
 
     const rows: unknown[][] = [[
       "Booking ref", "Play date", "Start", "End", "Hours", "Activity", "Court", "Customer", "Phone", "Email",
-      "Status", "Payment", "Total (NPR)", "Paid (NPR)", "Paid at (Nepal)", "Booked at (Nepal)", "Weekly series",
+      "Status", "Payment", "Total (NPR)", "Paid (NPR)", "Paid by", "Paid at (Nepal)", "Booked at (Nepal)", "Weekly series",
     ]];
     const nepalTime = (date: Date | null) =>
       date ? date.toLocaleString("en-GB", { timeZone: "Asia/Kathmandu", dateStyle: "short", timeStyle: "short" }) : "";
@@ -81,6 +83,7 @@ export async function GET(req: Request) {
         b.paymentStatus === "PAID" ? "Paid" : "Unpaid",
         b.totalPrice,
         b.paymentStatus === "PAID" ? (b.paidAmount ?? b.totalPrice) : "",
+        b.paymentMethod ? PAYMENT_METHOD_LABEL[b.paymentMethod] : "",
         nepalTime(b.paidAt),
         nepalTime(b.createdAt),
         b.seriesId ? "Yes" : "",

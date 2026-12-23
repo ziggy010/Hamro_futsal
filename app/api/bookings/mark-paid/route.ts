@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../src/lib/prisma";
 import { requireAdmin } from "../../../../src/lib/require-admin";
+import { isPaymentMethod } from "@/lib/payment";
 import {
   getErrorMessage,
   isUnauthorizedError,
@@ -10,7 +11,7 @@ export async function POST(req: Request) {
   try {
     await requireAdmin();
     const body = await req.json();
-    const { bookingId } = body;
+    const { bookingId, paymentMethod } = body;
     const paidAmount = Number(body.paidAmount);
 
     if (!bookingId) {
@@ -23,6 +24,13 @@ export async function POST(req: Request) {
     if (!Number.isInteger(paidAmount) || paidAmount < 0 || paidAmount > 1_000_000) {
       return NextResponse.json(
         { error: "Enter a valid paid amount between NPR 0 and NPR 1,000,000" },
+        { status: 400 },
+      );
+    }
+
+    if (!isPaymentMethod(paymentMethod)) {
+      return NextResponse.json(
+        { error: "Choose cash or QR. If you don't see the choice, refresh the page." },
         { status: 400 },
       );
     }
@@ -58,6 +66,7 @@ export async function POST(req: Request) {
         paymentStatus: "PAID",
         paidAt: new Date(),
         paidAmount,
+        paymentMethod,
       },
     });
 

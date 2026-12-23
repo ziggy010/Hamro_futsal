@@ -5,6 +5,7 @@ import { prisma } from "../../../../../src/lib/prisma";
 import { requireAdmin } from "../../../../../src/lib/require-admin";
 import { priceForHour, type ActivityType } from "../../../../../lib/pricing";
 import { getPriceSettings } from "@/lib/price-settings";
+import { isPaymentMethod, type PaymentMethod } from "@/lib/payment";
 import { getErrorMessage, isUnauthorizedError } from "@/lib/utils/error-message";
 import { storedDateKey, venueDateTime } from "@/lib/venue-time";
 import { weeklyBookingDates } from "@/lib/weekly-booking";
@@ -19,6 +20,7 @@ type AdminBookingBody = {
   courtNumber?: number;
   paymentStatus?: "PENDING" | "PAID";
   paidAmount?: number;
+  paymentMethod?: PaymentMethod;
   repeatWeeks?: number;
   customerId?: string;
 };
@@ -38,6 +40,9 @@ export async function POST(req: Request) {
 
     if (paymentStatus === "PAID" && (typeof body.paidAmount !== "number" || !Number.isInteger(body.paidAmount) || body.paidAmount < 0)) {
       return NextResponse.json({ error: "Enter a valid amount collected" }, { status: 400 });
+    }
+    if (paymentStatus === "PAID" && !isPaymentMethod(body.paymentMethod)) {
+      return NextResponse.json({ error: "Choose cash or QR. If you don't see the choice, refresh the page." }, { status: 400 });
     }
     if (paymentStatus === "PAID" && repeatWeeks > 1) {
       return NextResponse.json({ error: "Record payments for recurring bookings individually" }, { status: 400 });
@@ -130,6 +135,7 @@ export async function POST(req: Request) {
             paymentStatus,
             paidAt: paymentStatus === "PAID" ? new Date() : null,
             paidAmount: paymentStatus === "PAID" ? body.paidAmount : null,
+            paymentMethod: paymentStatus === "PAID" ? body.paymentMethod : null,
             totalPrice: hourlyRate,
             notes: seriesId ? "Weekly series created by venue admin" : "Created by venue admin",
             slots: {

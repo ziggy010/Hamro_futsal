@@ -6,6 +6,7 @@ import Link from "next/link";
 import StatePanel from "@/components/ui/state-panel";
 import SalesInsights from "@/components/admin/sales-insights";
 import ExportBookings from "@/components/admin/export-bookings";
+import { paidLabel, type PaymentMethod } from "@/lib/payment";
 import { storedDateKey, venueDateKey } from "@/lib/venue-time";
 
 type Booking = {
@@ -15,6 +16,7 @@ type Booking = {
   createdAt: string;
   bookingDate: string;
   paymentStatus: "PENDING" | "PAID";
+  paymentMethod: PaymentMethod | null;
   customerName: string;
   slots: { startHour: number; endHour: number }[];
 };
@@ -39,6 +41,7 @@ type SalesResponse = {
   totalRevenue: number;
   collectedRevenue: number;
   pendingRevenue: number;
+  takings: { cash: number; qr: number; unspecified: number };
   bookings: Booking[];
 };
 
@@ -177,6 +180,22 @@ export default function AdminSalesPage() {
                   </span>
                 </div>
 
+                {/* Money received today, to check against the drawer and QR app */}
+                <dl style={{ padding: "1rem 1.75rem", borderBottom: "1px solid var(--line)", display: "flex", flexWrap: "wrap", gap: "0.75rem 2.5rem" }}>
+                  {[
+                    { label: "Cash received today", value: data.takings.cash },
+                    { label: "QR received today", value: data.takings.qr },
+                    ...(data.takings.unspecified > 0 ? [{ label: "Method not recorded", value: data.takings.unspecified }] : []),
+                  ].map((t) => (
+                    <div key={t.label}>
+                      <dt style={{ fontSize: "13px", color: "var(--fg-3)" }}>{t.label}</dt>
+                      <dd style={{ marginTop: 4, fontFamily: "var(--f-mono)", fontSize: "20px", fontWeight: 600, letterSpacing: "-0.03em", color: "var(--fg)", fontVariantNumeric: "tabular-nums" }}>
+                        NPR {t.value.toLocaleString()}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+
                 <div style={{ padding: "0 1.75rem" }}>
                   {data.bookings.length === 0 ? (
                     <div style={{ padding: "2rem 0" }}>
@@ -196,7 +215,7 @@ export default function AdminSalesPage() {
                           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.375rem" }}>
                             <p style={{ fontSize: "14px", fontWeight: 600, color: "var(--fg)" }}>{booking.customerName}</p>
                             <StatusBadge color={booking.paymentStatus === "PAID" ? "var(--accent)" : "#F4D35E"}>
-                              {booking.paymentStatus === "PAID" ? "Paid" : "Pending"}
+                              {booking.paymentStatus === "PAID" ? paidLabel(booking.paymentMethod) : "Pending"}
                             </StatusBadge>
                           </div>
                           <p style={{ fontSize: "12px", color: "var(--fg-dim)" }}>

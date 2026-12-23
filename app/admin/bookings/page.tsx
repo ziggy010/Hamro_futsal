@@ -7,6 +7,7 @@ import { CalendarDays, Phone, Search, User } from "lucide-react";
 import ModalShell from "@/components/ui/modal-shell";
 import StatePanel from "@/components/ui/state-panel";
 import { selectAdminBookings, type BookingView } from "@/lib/admin-booking-list";
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, paidLabel, type PaymentMethod } from "@/lib/payment";
 import { getErrorMessage } from "@/lib/utils/error-message";
 import { bookingEnd, bookingStart, storedDateKey, venueDateKey } from "@/lib/venue-time";
 
@@ -26,6 +27,7 @@ type BookingApi = {
   paymentStatus: "PENDING" | "PAID";
   paidAt?: string | null;
   paidAmount?: number | null;
+  paymentMethod?: PaymentMethod | null;
   totalPrice: number;
   createdAt: string;
   user: { id: string; name: string; phone: string | null; email?: string | null } | null;
@@ -130,6 +132,7 @@ export default function AdminBookingsPage() {
   const [visibleCount, setVisibleCount] = useState(30);
   const [paymentBooking, setPaymentBooking] = useState<BookingApi | null>(null);
   const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
 
   useEffect(() => {
     const searchParam = searchParams.get("search");
@@ -143,6 +146,7 @@ export default function AdminBookingsPage() {
     setActionError("");
     setPaymentBooking(booking);
     setPaymentAmount(String(booking.totalPrice));
+    setPaymentMethod(null);
   };
 
   const handleMarkPaid = async () => {
@@ -150,6 +154,10 @@ export default function AdminBookingsPage() {
     const paidAmount = Number(paymentAmount);
     if (!Number.isInteger(paidAmount) || paidAmount < 0) {
       setActionError("Enter a valid amount paid.");
+      return;
+    }
+    if (!paymentMethod) {
+      setActionError("Choose cash or QR.");
       return;
     }
 
@@ -160,12 +168,12 @@ export default function AdminBookingsPage() {
       const res = await fetch("/api/bookings/mark-paid", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookingId: paymentBooking.id, paidAmount }),
+        body: JSON.stringify({ bookingId: paymentBooking.id, paidAmount, paymentMethod }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Failed to mark paid");
-      setActionMessage(`Payment recorded: NPR ${paidAmount.toLocaleString()}.`);
-      updateBooking(paymentBooking.id, { paymentStatus: "PAID", paidAmount, paidAt: new Date().toISOString() });
+      setActionMessage(`Payment recorded: NPR ${paidAmount.toLocaleString()}, ${paymentMethod === "CASH" ? "cash" : "QR"}.`);
+      updateBooking(paymentBooking.id, { paymentStatus: "PAID", paidAmount, paymentMethod, paidAt: new Date().toISOString() });
       setPaymentBooking(null);
       setPaymentAmount("");
       void fetchBookings();
@@ -307,7 +315,7 @@ export default function AdminBookingsPage() {
               <StatusBadge color="var(--fg-3)">Finished</StatusBadge>
             )}
             <StatusBadge color={booking.paymentStatus === "PAID" ? "var(--accent)" : "#F4D35E"}>
-              {booking.paymentStatus === "PAID" ? "Paid" : "Pending"}
+              {booking.paymentStatus === "PAID" ? paidLabel(booking.paymentMethod) : "Pending"}
             </StatusBadge>
             <StatusBadge color="#7DD3FC">
               {booking.slots[0]?.activity === "PICKLEBALL"
@@ -694,7 +702,6 @@ export default function AdminBookingsPage() {
               <div className="flex items-center rounded-[14px] border border-white/10 bg-[#0B0F14] px-4 transition focus-within:border-[var(--accent)]">
                 <span className="font-mono text-sm text-[var(--fg-dim)]">NPR</span>
                 <input
-                  autoFocus
                   type="number"
                   min="0"
                   max="1000000"
@@ -706,6 +713,26 @@ export default function AdminBookingsPage() {
                 />
               </div>
             </label>
+
+            <fieldset>
+              <legend className="mb-2 text-sm text-[var(--fg-3)]">Paid by</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {PAYMENT_METHODS.map((method) => (
+                  <button
+                    key={method}
+                    type="button"
+                    aria-pressed={paymentMethod === method}
+                    onClick={() => {
+                      setPaymentMethod(method);
+                      setActionError("");
+                    }}
+                    className={`rounded-[14px] border px-4 py-3.5 text-base font-semibold transition ${paymentMethod === method ? "border-[var(--accent)] bg-[#B8FF3B]/10 text-[var(--accent)]" : "border-white/10 text-white hover:border-white/25"}`}
+                  >
+                    {PAYMENT_METHOD_LABEL[method]}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
 
             {paymentBooking && Number(paymentAmount) < paymentBooking.totalPrice && Number(paymentAmount) >= 0 ? (
               <p className="text-xs text-[var(--accent)]">
@@ -734,10 +761,10 @@ export default function AdminBookingsPage() {
             <button
               type="button"
               className="btn btn-primary"
-              disabled={!!processingId || paymentAmount === "" || Number(paymentAmount) < 0}
+              disabled={!!processingId || !paymentMethod || paymentAmount === "" || Number(paymentAmount) < 0}
               onClick={handleMarkPaid}
             >
-              {processingId ? "Recording..." : "Confirm payment"}
+              {processingId ? "Recording..." : paymentMethod ? "Confirm payment" : "Choose cash or QR"}
             </button>
           </div>
         </div>

@@ -9,6 +9,7 @@ import { Phone } from "lucide-react";
 import RegularBookings from "@/components/admin/regular-bookings";
 import StatePanel from "@/components/ui/state-panel";
 import { DEFAULT_PRICES, priceForHour, type ActivityType } from "@/lib/pricing";
+import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/payment";
 import { getErrorMessage } from "@/lib/utils/error-message";
 import { venueDateKey, venueDateTime } from "@/lib/venue-time";
 import { weeklyBookingEndLabel } from "@/lib/weekly-booking";
@@ -114,7 +115,8 @@ export default function AdminSlotsPage() {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerId, setCustomerId] = useState<string | null>(null);
-  const [paymentStatus, setPaymentStatus] = useState<"PENDING" | "PAID">("PENDING");
+  const [payment, setPayment] = useState<"PENDING" | PaymentMethod>("PENDING");
+  const paymentStatus = payment === "PENDING" ? "PENDING" : "PAID";
   const [paidAmount, setPaidAmount] = useState("");
   const [repeatWeeks, setRepeatWeeks] = useState(1);
   const [view, setView] = useState<"schedule" | "regular">("schedule");
@@ -214,7 +216,7 @@ export default function AdminSlotsPage() {
     setCustomerPhone("");
     setCustomerId(null);
     prefetchAdminData("/api/admin/customers/directory");
-    setPaymentStatus("PENDING");
+    setPayment("PENDING");
     setPaidAmount(String(slot.price));
     setRepeatWeeks(1);
     setActionError("");
@@ -240,6 +242,7 @@ export default function AdminSlotsPage() {
           courtNumber,
           paymentStatus,
           paidAmount: paymentStatus === "PAID" ? Number(paidAmount) : undefined,
+          paymentMethod: payment === "PENDING" ? undefined : payment,
           repeatWeeks,
         }),
       });
@@ -694,7 +697,7 @@ export default function AdminSlotsPage() {
                 </p>
                 {bookingSlot.status === "past" && (
                   <p className="mt-3 text-sm leading-6 text-[#B8FF3B]">
-                    Recording a past slot. Choose Already paid if payment was collected; otherwise it will remain pending in sales.
+                    Recording a past slot. Choose Paid cash or Paid QR if payment was collected; otherwise it will remain pending in sales.
                   </p>
                 )}
               </div>
@@ -728,7 +731,7 @@ export default function AdminSlotsPage() {
                     <button type="button" aria-pressed={repeatWeeks === 1} onClick={() => setRepeatWeeks(1)} className={`rounded-[14px] border px-4 py-3 text-sm transition ${repeatWeeks === 1 ? "border-[#B8FF3B] bg-[#B8FF3B]/10 text-[#B8FF3B]" : "border-white/10 text-[#94A3B8]"}`}>
                       One time
                     </button>
-                    <button type="button" aria-pressed={repeatWeeks > 1} onClick={() => { setRepeatWeeks(12); setPaymentStatus("PENDING"); }} className={`rounded-[14px] border px-4 py-3 text-sm transition ${repeatWeeks > 1 ? "border-[#B8FF3B] bg-[#B8FF3B]/10 text-[#B8FF3B]" : "border-white/10 text-[#94A3B8]"}`}>
+                    <button type="button" aria-pressed={repeatWeeks > 1} onClick={() => { setRepeatWeeks(12); setPayment("PENDING"); }} className={`rounded-[14px] border px-4 py-3 text-sm transition ${repeatWeeks > 1 ? "border-[#B8FF3B] bg-[#B8FF3B]/10 text-[#B8FF3B]" : "border-white/10 text-[#94A3B8]"}`}>
                       Every week
                     </button>
                   </div>
@@ -750,10 +753,10 @@ export default function AdminSlotsPage() {
               {repeatWeeks === 1 ? (
               <div>
                 <span className="text-sm text-[#AAB4C3]">Payment</span>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  {(["PENDING", "PAID"] as const).map((status) => (
-                    <button key={status} type="button" onClick={() => setPaymentStatus(status)} className={`rounded-[14px] border px-4 py-3 text-sm transition ${paymentStatus === status ? "border-[#B8FF3B] bg-[#B8FF3B]/10 text-[#B8FF3B]" : "border-white/10 text-[#94A3B8]"}`}>
-                      {status === "PAID" ? "Already paid" : "Pay at venue"}
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  {(["PENDING", ...PAYMENT_METHODS] as const).map((option) => (
+                    <button key={option} type="button" aria-pressed={payment === option} onClick={() => setPayment(option)} className={`rounded-[14px] border px-2 py-3 text-sm transition ${payment === option ? "border-[#B8FF3B] bg-[#B8FF3B]/10 text-[#B8FF3B]" : "border-white/10 text-[#94A3B8]"}`}>
+                      {option === "PENDING" ? "Not paid" : `Paid ${option === "CASH" ? "cash" : "QR"}`}
                     </button>
                   ))}
                 </div>

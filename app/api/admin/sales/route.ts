@@ -3,6 +3,7 @@ import { prisma } from "../../../../src/lib/prisma";
 import { requireAdmin } from "../../../../src/lib/require-admin";
 import { getErrorMessage } from "@/lib/utils/error-message";
 import { isUnauthorizedError } from "@/lib/utils/error-message";
+import { takingsByMethod } from "@/lib/payment";
 import { parseDateKey, venueDayRange, venueToday } from "@/lib/venue-time";
 
 export async function GET(req: Request) {
@@ -82,6 +83,7 @@ export async function GET(req: Request) {
       pendingRevenue,
       privateRevenue,
       openRevenue,
+      takings: takingsByMethod(bookings, start, end),
       bookings,
     });
   } catch (error: unknown) {
