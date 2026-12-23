@@ -80,8 +80,8 @@ function button(href: string, label: string, variant: "primary" | "ghost" = "pri
 </table>`;
 }
 
-function layout(options: { preheader: string; heroImage: string; heroAlt: string; body: string; brandRow?: boolean }) {
-  const { preheader, heroImage, heroAlt, body, brandRow = true } = options;
+function layout(options: { preheader: string; heroImage?: string; heroAlt?: string; body: string; brandRow?: boolean }) {
+  const { preheader, heroImage, heroAlt = "", body, brandRow = true } = options;
   // A dark strip with the logo, for emails whose photo doesn't carry the brand.
   const brand = brandRow
     ? `<tr><td bgcolor="${COLORS.header}" style="background:${COLORS.header};padding:16px 24px;border-radius:20px 20px 0 0;">
@@ -118,9 +118,9 @@ function layout(options: { preheader: string; heroImage: string; heroAlt: string
   <tr><td align="center" style="padding:28px 12px 40px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="sy-card" bgcolor="${COLORS.card}" style="max-width:600px;background:${COLORS.card};border:1px solid ${COLORS.line};border-radius:20px;">
       ${brand}
-      <tr><td style="padding:0;line-height:0;">
+      ${heroImage ? `<tr><td style="padding:0;line-height:0;">
         <img src="${siteUrl(heroImage)}" width="600" alt="${escapeHtml(heroAlt)}" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:${heroRadius};">
-      </td></tr>
+      </td></tr>` : ""}
       <tr><td class="sy-pad sy-body" style="padding:34px 40px 36px;font-family:${FONT};color:${COLORS.body};font-size:15px;line-height:1.65;">
         ${body}
       </td></tr>
@@ -232,7 +232,7 @@ type BookingEmailInput = {
   slots: { startHour: number; endHour: number; activity: string; courtNumber: number }[];
 };
 
-export function bookingDetails(booking: BookingEmailInput) {
+export function bookingDetails(booking: Omit<BookingEmailInput, "user">) {
   const slots = [...booking.slots].sort((a, b) => a.startHour - b.startHour);
   const first = slots[0];
   const last = slots[slots.length - 1];
@@ -325,4 +325,76 @@ export function bookingEmail(booking: BookingEmailInput): EmailMessage {
     `Strike Yard · Bhaktapur-10, Bhaktapur · ${CONTACT_PHONE}`,
   ].join("\n");
   return { html, text };
+}
+
+/* ── New-booking alert for the venue ────────────────────────────────── */
+
+type VenueAlertInput = Omit<BookingEmailInput, "user"> & {
+  customerName: string;
+  customerPhone: string | null;
+};
+
+export function venueAlertEmail(booking: VenueAlertInput): EmailMessage & { subject: string } {
+  const d = bookingDetails(booking);
+  const name = booking.customerName.trim().replace(/\s+/g, " ") || "Customer";
+  const phone = booking.customerPhone?.trim() ?? "";
+  const digits = phone.replace(/\D/g, "");
+  const whatsapp = digits.length === 10 ? `977${digits}` : digits;
+  const adminUrl = siteUrl(`/admin/bookings?search=${encodeURIComponent(phone || name)}`);
+  const shortDate = (parseDateKey(storedDateKey(booking.bookingDate)) ?? new Date(booking.bookingDate))
+    .toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const heading = "New booking";
+  const note = `${d.total}, to pay at the venue`;
+  // The subject carries the essentials: it's what a phone notification shows.
+  const subject = `${heading}: ${d.label}, ${shortDate}, ${d.time} (${name})`;
+
+  const html = layout({
+    preheader: `${name}${phone ? `, ${phone}` : ""}. ${note}`,
+    body: `
+      ${eyebrow(heading)}
+      ${title(escapeHtml(d.time))}
+      <p class="sy-text" style="margin:0;font-size:17px;font-weight:600;color:${COLORS.text};">${escapeHtml(d.date)}</p>
+      <p style="margin:2px 0 22px;">${escapeHtml(d.label)} · ${escapeHtml(d.duration)}</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="sy-panel" bgcolor="${COLORS.panel}" style="background:${COLORS.panel};border:1px solid ${COLORS.line};border-radius:16px;">
+        <tr><td style="padding:18px 22px;">
+          <div class="sy-text" style="font-size:17px;font-weight:700;color:${COLORS.text};">${escapeHtml(name)}</div>
+          <div class="sy-body" style="font-size:15px;color:${COLORS.body};">${escapeHtml(phone || "No phone number")}</div>
+          <div class="sy-body" style="font-size:15px;color:${COLORS.body};padding-top:10px;">${escapeHtml(note)}</div>
+          <div class="sy-muted" style="font-size:13px;color:${COLORS.muted};padding-top:2px;">Ref ${escapeHtml(d.reference)}</div>
+        </td></tr>
+      </table>
+      <div style="padding-top:24px;">
+        ${button(adminUrl, "Open in admin")}
+        ${digits ? button(`tel:${phone.replace(/[^\d+]/g, "")}`, "Call", "ghost") : ""}
+        ${digits ? button(`https://wa.me/${whatsapp}`, "WhatsApp", "ghost") : ""}
+      </div>`,
+  });
+  const text = [
+    heading,
+    "",
+    d.label,
+    `${d.date}, ${d.time} (${d.duration})`,
+    `${name}${phone ? `, ${phone}` : ""}`,
+    note,
+    `Ref: ${d.reference}`,
+    "",
+    `Open in admin: ${adminUrl}`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+/** Where new-booking alerts go: the public contact inbox unless overridden. */
+export function venueAlertRecipient() {
+  return process.env.BOOKING_ALERT_EMAIL?.trim() || CONTACT_EMAIL;
+}
+
+/** Tells the venue about a booking made online. Never throws. */
+export async function sendVenueAlert(booking: VenueAlertInput) {
+  if (!emailConfigured()) return;
+  try {
+    const { subject, ...message } = venueAlertEmail(booking);
+    await sendEmail(venueAlertRecipient(), subject, message, `venue-booked-${booking.id}`);
+  } catch (error) {
+    console.error("VENUE_ALERT_EMAIL_ERROR", booking.id, error);
+  }
 }

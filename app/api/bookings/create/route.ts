@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { prisma } from "../../../../src/lib/prisma";
 import { Prisma as PrismaClient } from "@prisma/client";
 import { auth } from "../../../../auth";
@@ -6,7 +6,7 @@ import { getOpenGameCutoffTime } from "../../../../lib/open-game-cutoff";
 import { priceForHour, type ActivityType } from "../../../../lib/pricing";
 import { getPriceSettings } from "@/lib/price-settings";
 import { OPEN_GAMES_ENABLED } from "../../../../lib/features";
-import { bookingEmail, emailConfigured, sendEmail } from "@/lib/email";
+import { bookingEmail, emailConfigured, sendEmail, sendVenueAlert } from "@/lib/email";
 import { clientIp, rateLimited } from "@/lib/rate-limit";
 import { normalizeSlots, type IncomingSlot } from "@/lib/booking-rules";
 import { bookingStart, parseDateKey } from "@/lib/venue-time";
@@ -252,6 +252,8 @@ export async function POST(req: Request) {
         console.error("BOOKING_CONFIRMATION_EMAIL_ERROR", result.id, error);
       }
     }
+
+    after(() => sendVenueAlert(result));
 
     return NextResponse.json(
       { success: true, booking: result, confirmationEmailSent },
