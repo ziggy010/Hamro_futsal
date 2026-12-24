@@ -14,7 +14,7 @@ import {
   UserRound,
 } from "lucide-react";
 import StatePanel from "@/components/ui/state-panel";
-import type { DirectoryEntry } from "@/lib/customer-input";
+import WalkinPicker from "@/components/admin/walkin-picker";
 
 type Customer = {
   id: string;
@@ -64,28 +64,6 @@ export default function AdminCustomersPage() {
   const [confirmingId, setConfirmingId] = useState("");
   const [deletingId, setDeletingId] = useState("");
   const [deleteError, setDeleteError] = useState("");
-  const { data: directory, refresh: refreshDirectory } =
-    useAdminData<{ entries: DirectoryEntry[] }>("/api/admin/customers/directory");
-  const walkinCount = directory?.entries.filter((entry) => !entry.id).length ?? 0;
-  const [importing, setImporting] = useState(false);
-  const [importError, setImportError] = useState("");
-
-  const importWalkins = async () => {
-    setImporting(true);
-    setImportError("");
-    setNotice("");
-    try {
-      const res = await fetch("/api/admin/customers/import", { method: "POST" });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json?.error || "Import failed");
-      setNotice(`Saved ${json.created} customer${json.created === 1 ? "" : "s"} and linked ${json.linkedBookings} past booking${json.linkedBookings === 1 ? "" : "s"}. Edit any names below.`);
-      await Promise.all([fetchCustomers(), refreshDirectory()]);
-    } catch (err) {
-      setImportError(err instanceof Error ? err.message : "Import failed");
-    } finally {
-      setImporting(false);
-    }
-  };
   const [editingId, setEditingId] = useState("");
   const [editForm, setEditForm] = useState({ name: "", phone: "", email: "" });
   const [editError, setEditError] = useState("");
@@ -122,6 +100,7 @@ export default function AdminCustomersPage() {
       );
       setEditingId("");
       reloadAdminData("/api/admin/customers/directory");
+      reloadAdminData("/api/admin/customers/walkins");
     } catch (err) {
       setEditError(err instanceof Error ? err.message : "Failed to save changes");
     } finally {
@@ -151,6 +130,7 @@ export default function AdminCustomersPage() {
       closeForm();
       await fetchCustomers();
       reloadAdminData("/api/admin/customers/directory");
+      reloadAdminData("/api/admin/customers/walkins");
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Failed to add customer");
     } finally {
@@ -174,6 +154,7 @@ export default function AdminCustomersPage() {
       setConfirmingId("");
       void fetchCustomers();
       reloadAdminData("/api/admin/customers/directory");
+      reloadAdminData("/api/admin/customers/walkins");
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Failed to delete customer");
     } finally {
@@ -251,16 +232,8 @@ export default function AdminCustomersPage() {
           </form>
         )}
 
-        {walkinCount > 0 && !adding && (
-          <div className="mt-6 flex max-w-[720px] flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[var(--line)] bg-[var(--bg-soft)] px-5 py-4">
-            <p className="text-[14px] leading-6 text-[var(--fg-3)]">
-              <span className="font-semibold text-white">{walkinCount} walk-in{walkinCount === 1 ? "" : "s"}</span> from past venue bookings {walkinCount === 1 ? "isn't" : "aren't"} saved as {walkinCount === 1 ? "a customer" : "customers"}.
-            </p>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={importWalkins} disabled={importing}>
-              {importing ? "Saving…" : "Save as customers"}
-            </button>
-            {importError && <p role="alert" className="w-full text-[13px] text-red-300">{importError}</p>}
-          </div>
+        {!adding && (
+          <WalkinPicker onDone={(message) => { setNotice(message); void fetchCustomers(); }} />
         )}
 
         {notice && (

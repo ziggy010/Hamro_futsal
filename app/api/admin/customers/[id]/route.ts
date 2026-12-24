@@ -3,22 +3,31 @@ import { prisma } from "@/src/lib/prisma";
 import { requireAdmin } from "@/src/lib/require-admin";
 import { Prisma } from "@prisma/client";
 import { isUnauthorizedError } from "@/lib/utils/error-message";
+import { digitsOf } from "@/lib/walkin-import";
 import { parseCustomerInput } from "@/lib/customer-input";
 
 /**
  * Deletes a customer account. Their bookings stay (with the name and phone
  * saved on each booking) so sales history is unchanged; they just lose the
- * account and can no longer sign in.
+ * account and can no longer sign in. Their phone is also kept off the walk-in
+ * list, or those bookings would bring them straight back.
  */
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     await requireAdmin();
     const { id } = await params;
-    const user = await prisma.user.findUnique({ where: { id }, select: { role: true } });
+    const user = await prisma.user.findUnique({
+      where: { id },
+      select: { role: true, phone: true, bookings: { select: { customerPhone: true } } },
+    });
     if (!user || user.role !== "USER") {
       return NextResponse.json({ error: "Customer not found" }, { status: 404 });
     }
-    await prisma.user.delete({ where: { id } });
+    const phones = new Set([user.phone, ...user.bookings.map((b) => b.customerPhone)].map((p) => digitsOf(p ?? "")).filter(Boolean));
+    await prisma.$transaction([
+      prisma.hiddenWalkin.createMany({ data: [...phones].map((phone) => ({ phone })), skipDuplicates: true }),
+      prisma.user.delete({ where: { id } }),
+    ]);
     return NextResponse.json({ success: true });
   } catch (error) {
     if (isUnauthorizedError(error)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

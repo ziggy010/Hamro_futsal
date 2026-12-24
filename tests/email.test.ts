@@ -94,6 +94,10 @@ test("walk-in import makes one customer per phone, named after the latest bookin
   assert.deepEqual(plan.create.map((c) => [c.name, c.bookings, c.phoneVariants.length]), [["Prasan Shrestha", 2, 2], ["Raki", 1, 1]]);
   assert.deepEqual(plan.link, [{ userId: "u1", phoneVariants: ["9811111111"], bookings: 1 }]);
   assert.equal(plan.skipped, 1);
+  // Someone deleted from the list stays off it, however their phone is typed.
+  const booking = { customerName: "Prasan", customerPhone: "980-000-0001", createdAt: day(6) };
+  assert.equal(planWalkinImport([booking], [], new Set(["9800000001"])).create.length, 0);
+  assert.equal(planWalkinImport([booking], [], new Set(["9800000002"])).create.length, 1);
   assert.equal(tidyName("kushal/jimmy"), "Kushal/Jimmy");
   assert.equal(tidyName("Arush vai"), "Arush vai");
 });
