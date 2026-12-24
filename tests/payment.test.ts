@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isPaymentMethod, paidLabel, takingsByMethod } from "../lib/payment";
+import { isPaymentMethod, paidLabel, parsePaymentNote, PAYMENT_NOTE_MAX, takingsByMethod } from "../lib/payment";
 
 const start = new Date("2026-12-22T18:15:00.000Z"); // Midnight in Nepal
 const end = new Date("2026-12-23T18:15:00.000Z");
@@ -26,4 +26,12 @@ test("only cash and QR are accepted, and older payments still read as paid", () 
   for (const bad of ["cash", "CARD", "", null, undefined]) assert.equal(isPaymentMethod(bad), false);
   assert.equal(paidLabel("QR"), "Paid · QR");
   assert.equal(paidLabel(null), "Paid");
+});
+
+test("payment notes are optional, trimmed and limited in length", () => {
+  for (const empty of [undefined, null, "", "   "]) assert.equal(parsePaymentNote(empty), null);
+  assert.equal(parsePaymentNote("  500 cash, rest QR "), "500 cash, rest QR");
+  assert.equal(parsePaymentNote("a".repeat(PAYMENT_NOTE_MAX))?.length, PAYMENT_NOTE_MAX);
+  assert.equal(parsePaymentNote("a".repeat(PAYMENT_NOTE_MAX + 1)), undefined);
+  assert.equal(parsePaymentNote(42), undefined);
 });

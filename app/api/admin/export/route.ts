@@ -48,6 +48,7 @@ export async function GET(req: Request) {
         totalPrice: true,
         paidAmount: true,
         paymentMethod: true,
+        paymentNote: true,
         paidAt: true,
         createdAt: true,
         seriesId: true,
@@ -58,7 +59,7 @@ export async function GET(req: Request) {
 
     const rows: unknown[][] = [[
       "Booking ref", "Play date", "Start", "End", "Hours", "Activity", "Court", "Customer", "Phone", "Email",
-      "Status", "Payment", "Total (NPR)", "Paid (NPR)", "Paid by", "Paid at (Nepal)", "Booked at (Nepal)", "Weekly series",
+      "Status", "Payment", "Total (NPR)", "Paid (NPR)", "Paid by", "Paid at (Nepal)", "Booked at (Nepal)", "Weekly series", "Payment note",
     ]];
     const nepalTime = (date: Date | null) =>
       date ? date.toLocaleString("en-GB", { timeZone: "Asia/Kathmandu", dateStyle: "short", timeStyle: "short" }) : "";
@@ -87,6 +88,7 @@ export async function GET(req: Request) {
         nepalTime(b.paidAt),
         nepalTime(b.createdAt),
         b.seriesId ? "Yes" : "",
+        b.paymentNote ?? "",
       ]);
     }
 

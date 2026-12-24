@@ -32,6 +32,7 @@ export async function GET() {
         paidAt: true,
         paidAmount: true,
         paymentMethod: true,
+        paymentNote: true,
         totalPrice: true,
         createdAt: true,
         user: { select: { id: true, name: true, phone: true, email: true } },

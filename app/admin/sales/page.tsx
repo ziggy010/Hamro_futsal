@@ -17,6 +17,7 @@ type Booking = {
   bookingDate: string;
   paymentStatus: "PENDING" | "PAID";
   paymentMethod: PaymentMethod | null;
+  paymentNote: string | null;
   customerName: string;
   slots: { startHour: number; endHour: number }[];
 };
@@ -221,6 +222,9 @@ export default function AdminSalesPage() {
                           <p style={{ fontSize: "12px", color: "var(--fg-dim)" }}>
                             {gameTime(booking)}
                           </p>
+                          {booking.paymentNote ? (
+                            <p className="mt-1 break-words text-xs text-[var(--fg-3)]">Note: {booking.paymentNote}</p>
+                          ) : null}
                         </div>
                         <div style={{ textAlign: "right" }}>
                           <span style={{ fontFamily: "var(--f-mono)", fontSize: "15px", fontWeight: 600, color: booking.paymentStatus === "PAID" ? "var(--accent)" : "var(--fg)", letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", display: "block" }}>

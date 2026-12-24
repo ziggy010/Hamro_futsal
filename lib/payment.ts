@@ -7,6 +7,17 @@ export function isPaymentMethod(value: unknown): value is PaymentMethod {
   return PAYMENT_METHODS.includes(value as PaymentMethod);
 }
 
+export const PAYMENT_NOTE_MAX = 200;
+
+/** The trimmed note, null when left empty, or undefined when it can't be saved. */
+export function parsePaymentNote(value: unknown): string | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string") return undefined;
+  const note = value.trim();
+  if (note.length > PAYMENT_NOTE_MAX) return undefined;
+  return note || null;
+}
+
 /** "Paid · Cash", or just "Paid" for payments recorded before methods were saved. */
 export function paidLabel(method?: PaymentMethod | null) {
   return method ? `Paid · ${PAYMENT_METHOD_LABEL[method]}` : "Paid";

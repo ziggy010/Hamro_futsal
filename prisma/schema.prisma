@@ -94,6 +94,7 @@ model Booking {
   paidAt        DateTime?
   paidAmount    Int?
   paymentMethod PaymentMethod?
+  paymentNote   String?
   totalPrice    Int
   notes         String?
   createdAt     DateTime      @default(now())
