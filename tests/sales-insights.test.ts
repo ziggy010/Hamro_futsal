@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { CLOSE_HOUR, OPEN_HOUR } from "../lib/hours";
 import { buildSalesInsights, insightWindowStart, type InsightBooking } from "../lib/sales-insights";
 
 // Monday 14 Dec 2026, 8 PM in Nepal.
@@ -76,7 +77,7 @@ test("hour fill rate divides by days in window and courts", () => {
   assert.equal(result.days, 51);
   assert.equal(sevenPm.PICKLEBALL.booked, 1);
   assert.equal(sevenPm.PICKLEBALL.fillRate, 1 / (51 * 2));
-  assert.equal(result.hours.length, 16);
+  assert.equal(result.hours.length, CLOSE_HOUR - OPEN_HOUR);
 });
 
 test("other sales land in their period and stay out of the court figures", () => {

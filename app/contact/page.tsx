@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Phone, Navigation } from "lucide-react";
+import { CLOSE_LABEL, OPEN_LABEL } from "@/lib/hours";
 import FadeIn from "@/components/ui/fade-in";
 import {
   CONTACT_EMAIL,
@@ -128,7 +129,7 @@ export default function ContactPage() {
               >
                 {[
                   { label: "Location", value: "Bhaktapur-10, Bhaktapur" },
-                  { label: "Hours", value: "Open daily, 6 AM to 10 PM" },
+                  { label: "Hours", value: `Open daily, ${OPEN_LABEL} to ${CLOSE_LABEL}` },
                   { label: "Phone", value: `${CONTACT_PHONE} · call or WhatsApp`, href: CONTACT_PHONE_HREF },
                   { label: "Email", value: CONTACT_EMAIL, href: CONTACT_EMAIL_HREF },
                 ].map(({ label, value, href }) => (
@@ -331,7 +332,7 @@ export default function ContactPage() {
                 <rect x="0" y="0" width="220" height="58" rx="10" fill="#18202a" stroke="rgba(255,255,255,0.12)" strokeWidth="0.8" />
                 <text x="14" y="20" fontFamily="ui-monospace, SFMono-Regular, monospace" fontSize="9" fill="#B8FF3B" letterSpacing="2">STRIKE YARD</text>
                 <text x="14" y="40" fontFamily="ui-serif, Georgia, serif" fontSize="15" fill="#F5F7FB">Bhaktapur-10 · Bhaktapur</text>
-                <text x="14" y="52" fontFamily="ui-monospace, SFMono-Regular, monospace" fontSize="8" fill="#94A3B8" letterSpacing="1">6AM — 10PM · DAILY</text>
+                <text x="14" y="52" fontFamily="ui-monospace, SFMono-Regular, monospace" fontSize="8" fill="#94A3B8" letterSpacing="1">{`${OPEN_LABEL} — ${CLOSE_LABEL} · DAILY`}</text>
               </g>
             </svg>
 

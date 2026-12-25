@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAdminData } from "@/lib/use-admin-data";
+import { CLOSE_HOUR, hourLabel, OPEN_HOUR } from "@/lib/hours";
 import { DEFAULT_PRICES, type PriceSettings } from "@/lib/pricing";
 import StatePanel from "@/components/ui/state-panel";
 
@@ -14,12 +15,8 @@ type Draft = {
   peakEndHour: number;
 };
 
-const HOURS = Array.from({ length: 17 }, (_, i) => i + 6); // 6 AM … 10 PM
-
-function hourLabel(hour: number) {
-  const suffix = hour >= 12 ? "PM" : "AM";
-  return `${hour % 12 === 0 ? 12 : hour % 12} ${suffix}`;
-}
+// Opening to closing time, both included.
+const HOURS = Array.from({ length: CLOSE_HOUR - OPEN_HOUR + 1 }, (_, i) => i + OPEN_HOUR);
 
 function toDraft(p: PriceSettings): Draft {
   return {

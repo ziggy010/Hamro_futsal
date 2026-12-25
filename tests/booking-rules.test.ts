@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { CLOSE_HOUR, OPEN_HOUR } from "../lib/hours";
 import { normalizeSlots } from "../lib/booking-rules";
 
 test("accepts one or two consecutive hours in chronological order", () => {
@@ -12,8 +13,8 @@ test("accepts one or two consecutive hours in chronological order", () => {
 test("rejects gaps, past opening, after closing, and duplicate hours", () => {
   for (const slots of [
     [{ startHour: 7, endHour: 8, price: 1200 }, { startHour: 9, endHour: 10, price: 1200 }],
-    [{ startHour: 5, endHour: 6, price: 1200 }],
-    [{ startHour: 22, endHour: 23, price: 1200 }],
+    [{ startHour: OPEN_HOUR - 1, endHour: OPEN_HOUR, price: 1200 }],
+    [{ startHour: CLOSE_HOUR, endHour: CLOSE_HOUR + 1, price: 1200 }],
     [{ startHour: 7, endHour: 8, price: 1200 }, { startHour: 7, endHour: 8, price: 1200 }],
   ]) assert.throws(() => normalizeSlots(slots, 1200), /INVALID_SLOT_SELECTION/);
 });

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Button from "@/components/ui/button";
+import { CLOSE_LABEL, OPEN_LABEL } from "@/lib/hours";
 import Image from "next/image";
 import {
   CONTACT_EMAIL,
@@ -87,7 +88,7 @@ export default function Footer() {
 
             <div className="mt-5 space-y-3 text-[15px] text-[#94A3B8]">
               <p>Open daily</p>
-              <p>6:00 AM – 10:00 PM</p>
+              <p>{OPEN_LABEL} – {CLOSE_LABEL}</p>
               <p>Walk-ins supported</p>
             </div>
           </div>

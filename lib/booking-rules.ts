@@ -1,3 +1,5 @@
+import { CLOSE_HOUR, OPEN_HOUR } from "./hours";
+
 export type IncomingSlot = { startHour: number; endHour: number; price: number };
 
 /** `price` is the expected NPR for a slot: a flat number, or a function of its start hour. */
@@ -12,7 +14,7 @@ export function normalizeSlots(slots: IncomingSlot[], price: number | ((startHou
   if (normalized.length === 0 || normalized.length > 2) throw new Error("INVALID_SLOT_SELECTION");
   for (const slot of normalized) {
     if (!Number.isInteger(slot.startHour) || !Number.isInteger(slot.endHour) ||
-        slot.startHour < 6 || slot.endHour > 22 || slot.endHour !== slot.startHour + 1) {
+        slot.startHour < OPEN_HOUR || slot.endHour > CLOSE_HOUR || slot.endHour !== slot.startHour + 1) {
       throw new Error("INVALID_SLOT_SELECTION");
     }
     if (slot.price !== expected(slot.startHour)) throw new Error("INVALID_SLOT_PRICE");

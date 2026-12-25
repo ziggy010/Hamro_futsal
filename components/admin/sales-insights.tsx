@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import StatePanel from "@/components/ui/state-panel";
 import { getErrorMessage } from "@/lib/utils/error-message";
+import { hourLabel } from "@/lib/hours";
 import type { InsightActivity, InsightPeriod, SalesInsights as Insights } from "@/lib/sales-insights";
 
 const ACCENT = "184,255,59";
@@ -10,11 +11,6 @@ const ACTIVITY_LABEL: Record<InsightActivity, string> = { FUTSAL: "Futsal", PICK
 
 const npr = (value: number) => `NPR ${Math.round(value).toLocaleString()}`;
 const pct = (value: number) => `${Math.round(value * 100)}%`;
-
-function hourLabel(hour: number) {
-  const suffix = hour >= 12 ? "PM" : "AM";
-  return `${hour % 12 === 0 ? 12 : hour % 12} ${suffix}`;
-}
 
 function Panel({ eyebrow, title, children, aside }: { eyebrow: string; title: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (

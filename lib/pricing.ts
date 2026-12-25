@@ -1,3 +1,5 @@
+import { CLOSE_HOUR, CLOSE_LABEL, OPEN_HOUR, OPEN_LABEL } from "./hours";
+
 export type ActivityType = "FUTSAL" | "PICKLEBALL";
 
 export type ActivityPrice = {
@@ -15,14 +17,11 @@ export type PriceSettings = {
   peakEndHour: number;
 };
 
-export const OPEN_HOUR = 6;
-export const CLOSE_HOUR = 22;
-
 export const DEFAULT_PRICES: PriceSettings = {
   futsal: { regular: 1200, peak: null },
   pickleball: { regular: 800, peak: null },
   peakStartHour: 17,
-  peakEndHour: 22,
+  peakEndHour: CLOSE_HOUR,
 };
 
 function activityPrice(prices: PriceSettings, activity: ActivityType) {
@@ -71,13 +70,32 @@ export function parsePriceSettings(input: unknown): { ok: true; value: PriceSett
   const start = Number(body?.peakStartHour);
   const end = Number(body?.peakEndHour);
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < OPEN_HOUR || end > CLOSE_HOUR || start >= end) {
-    return { ok: false, error: "Peak hours must start before they end, between 6 AM and 10 PM." };
+    return { ok: false, error: `Peak hours must start before they end, between ${OPEN_LABEL} and ${CLOSE_LABEL}.` };
   }
   return { ok: true, value: { futsal, pickleball, peakStartHour: start, peakEndHour: end } };
 }
 
+/**
+ * Trims saved peak hours to the opening hours, so shortening the day never
+ * throws away the saved prices. Peak hours wholly outside the day are dropped.
+ */
+function fitPeakHours(stored: unknown): unknown {
+  if (!stored || typeof stored !== "object") return stored;
+  const saved = stored as PriceSettings;
+  if (!(saved.peakStartHour < saved.peakEndHour)) return stored;
+  const peakStartHour = Math.max(saved.peakStartHour, OPEN_HOUR);
+  const peakEndHour = Math.min(saved.peakEndHour, CLOSE_HOUR);
+  if (peakStartHour < peakEndHour) return { ...saved, peakStartHour, peakEndHour };
+  return {
+    futsal: { ...saved.futsal, peak: null },
+    pickleball: { ...saved.pickleball, peak: null },
+    peakStartHour: DEFAULT_PRICES.peakStartHour,
+    peakEndHour: DEFAULT_PRICES.peakEndHour,
+  };
+}
+
 /** Reads stored settings, falling back to defaults for anything missing or broken. */
 export function withDefaults(stored: unknown): PriceSettings {
-  const parsed = parsePriceSettings(stored);
+  const parsed = parsePriceSettings(fitPeakHours(stored));
   return parsed.ok ? parsed.value : DEFAULT_PRICES;
 }

@@ -7,14 +7,15 @@ import { ArrowRight, Sparkles, Trophy } from "lucide-react";
 import Button from "@/components/ui/button";
 import FadeIn from "@/components/ui/fade-in";
 import StatePanel from "@/components/ui/state-panel";
+import { CLOSE_HOUR, OPEN_HOUR } from "@/lib/hours";
 import { DEFAULT_PRICES, priceForHour, type ActivityType } from "@/lib/pricing";
 import { venueDateKey, venueDateTime } from "@/lib/venue-time";
 
-// Times are grouped so the board reads as three short rows, not 16 cards.
+// Times are grouped so the board reads as three short rows, not one long list.
 const SLOT_PERIODS = [
-  { label: "Morning", from: 6, to: 12 },
+  { label: "Morning", from: OPEN_HOUR, to: 12 },
   { label: "Afternoon", from: 12, to: 17 },
-  { label: "Evening", from: 17, to: 22 },
+  { label: "Evening", from: 17, to: CLOSE_HOUR },
 ] as const;
 
 type Slot = {
@@ -41,7 +42,7 @@ function hasSlotStarted(targetDate: Date, startHour: number, now = new Date()) {
   return venueDateTime(format(targetDate, "yyyy-MM-dd"), startHour) <= now;
 }
 
-const LAST_START_HOUR = 21;
+const LAST_START_HOUR = CLOSE_HOUR - 1;
 
 /** Today's venue (Nepal) date as a local Date, for date-fns formatting. */
 function venueTodayLocal() {
@@ -66,7 +67,7 @@ function buildSlotsFromApi(
   activity: ActivityType,
 ): Slot[] {
   const nextSlots: Slot[] = [];
-  for (let hour = 6; hour < 22; hour++) {
+  for (let hour = OPEN_HOUR; hour < CLOSE_HOUR; hour++) {
     if (hasSlotStarted(targetDate, hour)) continue;
     const isBooked = data.bookingSlots.some(
       (s) => s.startHour === hour && s.endHour === hour + 1,

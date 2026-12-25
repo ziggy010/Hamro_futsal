@@ -1,4 +1,5 @@
 import { CONTACT_EMAIL, CONTACT_MAPS_URL, CONTACT_PHONE, CONTACT_WHATSAPP_HREF } from "./contact";
+import { CLOSE_LABEL, OPEN_LABEL } from "./hours";
 import { parseDateKey, storedDateKey } from "./venue-time";
 
 export type EmailMessage = { html: string; text: string };
@@ -127,7 +128,7 @@ function layout(options: { preheader: string; heroImage?: string; heroAlt?: stri
     </table>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
       <tr><td align="center" class="sy-muted" style="padding:24px 16px 0;font-family:${FONT};font-size:12px;line-height:1.7;color:${COLORS.muted};">
-        Strike Yard · Bhaktapur-10, Bhaktapur · Open daily 6 AM to 10 PM<br>
+        Strike Yard · Bhaktapur-10, Bhaktapur · Open daily ${OPEN_LABEL} to ${CLOSE_LABEL}<br>
         <a href="tel:${CONTACT_PHONE}" style="color:${COLORS.muted};text-decoration:underline;">${CONTACT_PHONE}</a> ·
         <a href="${CONTACT_WHATSAPP_HREF}" style="color:${COLORS.muted};text-decoration:underline;">WhatsApp</a> ·
         <a href="mailto:${CONTACT_EMAIL}" style="color:${COLORS.muted};text-decoration:underline;">${CONTACT_EMAIL}</a><br>

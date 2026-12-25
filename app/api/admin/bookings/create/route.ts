@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../../../../src/lib/prisma";
 import { requireAdmin } from "../../../../../src/lib/require-admin";
 import { priceForHour, type ActivityType } from "../../../../../lib/pricing";
+import { CLOSE_HOUR, OPEN_HOUR } from "@/lib/hours";
 import { getPriceSettings } from "@/lib/price-settings";
 import { isPaymentMethod, type PaymentMethod } from "@/lib/payment";
 import { getErrorMessage, isUnauthorizedError } from "@/lib/utils/error-message";
@@ -58,8 +59,8 @@ export async function POST(req: Request) {
     if (
       !Number.isInteger(startHour) ||
       !Number.isInteger(endHour) ||
-      startHour < 6 ||
-      endHour > 22 ||
+      startHour < OPEN_HOUR ||
+      endHour > CLOSE_HOUR ||
       endHour !== startHour + 1 ||
       !Number.isInteger(courtNumber) ||
       courtNumber < 1 ||

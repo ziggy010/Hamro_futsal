@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Pause, Play } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
+import { CLOSE_LABEL, OPEN_LABEL } from "@/lib/hours";
 import FadeIn from "@/components/ui/fade-in";
 
 /* ── static data ─────────────────────────────────────────────────── */
@@ -36,7 +37,7 @@ const CAFE_POINTS = [
 const marqueeItems = (prices: HomePrices) => [
   <><span className="star">★</span> Bhaktapur · Nepal</>,
   <>Futsal &amp; café — est. 2024</>,
-  <><span className="star">★</span> Daily 6 AM — 10 PM</>,
+  <><span className="star">★</span> Daily {OPEN_LABEL} — {CLOSE_LABEL}</>,
   <>Book your preferred time online</>,
   <><span className="star">★</span> Floodlit pitch — clean turf</>,
   <>Pay at venue · Rates from NPR {npr(prices.from)} / hr</>,
@@ -247,7 +248,7 @@ export default function HomeClient({ prices }: { prices: HomePrices }) {
 
             <dl className="hero-stats">
               <div className="hero-stat">
-                <dt>6AM–10PM</dt>
+                <dt>{`${OPEN_LABEL}–${CLOSE_LABEL}`.replaceAll(" ", "")}</dt>
                 <dd><b>7</b><span> days</span></dd>
               </div>
               <div className="hero-stat">
@@ -329,7 +330,7 @@ export default function HomeClient({ prices }: { prices: HomePrices }) {
                 <span className="dot" /> The pitch
               </span>
               <div style={{ maxWidth: "16ch", fontSize: "clamp(36px,4.8vw,64px)", fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 0.98, color: "#F5F7FB", textShadow: "0 4px 24px rgba(0,0,0,.5)" }}>
-                Full-size turf, lit through to 10 PM.
+                Full-size turf, lit through to {CLOSE_LABEL}.
               </div>
             </div>
           </div>
@@ -395,7 +396,7 @@ export default function HomeClient({ prices }: { prices: HomePrices }) {
                   Ready to play?
                 </h2>
                 <p style={{ color: "var(--fg-3)", fontSize: 15, marginTop: 16 }}>
-                  Bhaktapur · Open daily 6 AM – 10 PM
+                  Bhaktapur · Open daily {OPEN_LABEL} – {CLOSE_LABEL}
                 </p>
               </div>
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>

@@ -1,3 +1,4 @@
+import { CLOSE_HOUR, OPEN_HOUR } from "./hours";
 import { parseDateKey, storedDateKey, venueDateKey } from "./venue-time";
 
 export type InsightPeriod = "week" | "month";
@@ -14,8 +15,6 @@ export type InsightBooking = {
 
 export type InsightOtherSale = { saleDate: Date | string; amount: number };
 
-export const OPEN_HOUR = 6;
-export const CLOSE_HOUR = 22;
 export const COURTS: Record<InsightActivity, number> = { FUTSAL: 1, PICKLEBALL: 2 };
 export const PERIOD_COUNT: Record<InsightPeriod, number> = { week: 8, month: 6 };
 

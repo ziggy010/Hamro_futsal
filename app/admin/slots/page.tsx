@@ -9,6 +9,7 @@ import { Phone } from "lucide-react";
 import RegularBookings from "@/components/admin/regular-bookings";
 import ModalShell from "@/components/ui/modal-shell";
 import StatePanel from "@/components/ui/state-panel";
+import { CLOSE_HOUR, CLOSE_LABEL, OPEN_HOUR, OPEN_LABEL } from "@/lib/hours";
 import { DEFAULT_PRICES, priceForHour, type ActivityType } from "@/lib/pricing";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/payment";
 import { getErrorMessage } from "@/lib/utils/error-message";
@@ -50,9 +51,9 @@ type SlotRow = {
 };
 
 const timePeriods = [
-  { id: "morning", label: "Morning", hours: "6 AM – 12 PM", start: 6, end: 12 },
+  { id: "morning", label: "Morning", hours: `${OPEN_LABEL} – 12 PM`, start: OPEN_HOUR, end: 12 },
   { id: "afternoon", label: "Afternoon", hours: "12 PM – 5 PM", start: 12, end: 17 },
-  { id: "evening", label: "Evening & night", hours: "5 PM – 10 PM", start: 17, end: 22 },
+  { id: "evening", label: "Evening & night", hours: `5 PM – ${CLOSE_LABEL}`, start: 17, end: CLOSE_HOUR },
 ] as const;
 
 type TimePeriod = (typeof timePeriods)[number]["id"];
@@ -158,7 +159,7 @@ export default function AdminSlotsPage() {
     const blockedSlots = slotsData.blockedSlots || [];
     const rows: SlotRow[] = [];
     const now = new Date();
-    for (let hour = 6; hour < 22; hour++) {
+    for (let hour = OPEN_HOUR; hour < CLOSE_HOUR; hour++) {
       const hasStarted = venueDateTime(targetDate, hour) <= now;
       const bookingSlot = bookingSlots.find((s) => s.startHour === hour && s.endHour === hour + 1);
       const blockedSlot = blockedSlots.find((s) => s.startHour === hour && s.endHour === hour + 1);

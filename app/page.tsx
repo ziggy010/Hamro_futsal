@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import HomeClient from "@/components/home/home-client";
 import { CONTACT_EMAIL, CONTACT_MAPS_URL, CONTACT_PHONE } from "@/lib/contact";
+import { CLOSE_HOUR, OPEN_HOUR } from "@/lib/hours";
 import { SITE_URL } from "@/lib/site";
 import { lowestPrice } from "@/lib/pricing";
 import { getPriceSettings } from "@/lib/price-settings";
@@ -34,8 +35,8 @@ const venueSchema = {
     {
       "@type": "OpeningHoursSpecification",
       dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-      opens: "06:00",
-      closes: "22:00",
+      opens: `${String(OPEN_HOUR).padStart(2, "0")}:00`,
+      closes: `${CLOSE_HOUR}:00`,
     },
   ],
 };
