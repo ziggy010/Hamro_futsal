@@ -733,7 +733,7 @@ export default function AdminBookingsPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="payment-dialog-title"
-          className="max-h-[calc(100dvh-6.5rem)] overflow-y-auto rounded-[24px] border border-white/10 bg-[#10161D] shadow-2xl"
+          className="overflow-hidden rounded-[26px] border border-white/10 bg-[#10161D]"
         >
           <div className="border-b border-white/10 px-5 py-4 sm:px-6">
             <h2 id="payment-dialog-title" className="text-2xl font-semibold tracking-[-0.035em] text-white">

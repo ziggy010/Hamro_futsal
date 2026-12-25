@@ -7,6 +7,7 @@ import { addDays, format } from "date-fns";
 import { useRouter } from "next/navigation";
 import { Phone } from "lucide-react";
 import RegularBookings from "@/components/admin/regular-bookings";
+import ModalShell from "@/components/ui/modal-shell";
 import StatePanel from "@/components/ui/state-panel";
 import { DEFAULT_PRICES, priceForHour, type ActivityType } from "@/lib/pricing";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/payment";
@@ -685,9 +686,15 @@ export default function AdminSlotsPage() {
         </div>
       </section>
 
-      {bookingSlot && (
-        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 p-3 sm:items-center sm:p-6" onMouseDown={(event) => { if (event.currentTarget === event.target) setBookingSlot(null); }}>
-          <div role="dialog" aria-modal="true" aria-labelledby="admin-booking-title" className="max-h-[calc(100dvh-1.5rem)] w-full max-w-lg overflow-y-auto rounded-[26px] border border-white/10 bg-[#10161D] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.55)] sm:p-7">
+      <ModalShell
+        open={!!bookingSlot}
+        onClose={() => {
+          if (!processingKey) setBookingSlot(null);
+        }}
+        panelClassName="max-w-lg"
+      >
+        {bookingSlot && (
+          <div role="dialog" aria-modal="true" aria-labelledby="admin-booking-title" className="rounded-[26px] border border-white/10 bg-[#10161D] p-5 sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <span className="eyebrow">Venue booking</span>
@@ -795,8 +802,8 @@ export default function AdminSlotsPage() {
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalShell>
     </main>
   );
 }

@@ -59,6 +59,8 @@ export default function CustomerNameField({
             event.preventDefault();
             pick(matches[active]);
           } else if (event.key === "Escape") {
+            // Close only the suggestions, not the pop-up around them.
+            event.stopPropagation();
             setOpen(false);
           }
         }}

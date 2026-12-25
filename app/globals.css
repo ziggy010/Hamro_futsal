@@ -212,8 +212,10 @@ textarea {
 
 /* .page-shell (components/layout/page-transition.tsx) must not get
    will-change: transform. It would become the containing block for
-   position: fixed children, pinning them to the page, not the screen. */
-.page-shell { animation: pageFadeIn 180ms ease-out both; }
+   position: fixed children, pinning them to the page, not the screen.
+   Its animation must not fill forwards either: a finished opacity animation
+   still traps z-index, so the footer and menu would cover fixed bars. */
+.page-shell { animation: pageFadeIn 180ms ease-out backwards; }
 @keyframes pageFadeIn { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .page-shell { animation: none; } }
 
