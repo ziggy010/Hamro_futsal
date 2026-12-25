@@ -26,16 +26,15 @@ export function paidLabel(method?: PaymentMethod | null) {
 type Payment = {
   paymentStatus: "PENDING" | "PAID";
   paymentMethod: PaymentMethod | null;
-  paidAt: Date | null;
   paidAmount: number | null;
   totalPrice: number;
 };
 
-/** Money received between start and end, whichever day the game is on. */
-export function takingsByMethod(payments: Payment[], start: Date, end: Date) {
+/** What was collected for these bookings, split by how it was paid. */
+export function takingsByMethod(payments: Payment[]) {
   const totals = { cash: 0, qr: 0, unspecified: 0 };
   for (const p of payments) {
-    if (p.paymentStatus !== "PAID" || !p.paidAt || p.paidAt < start || p.paidAt >= end) continue;
+    if (p.paymentStatus !== "PAID") continue;
     const key = p.paymentMethod === "CASH" ? "cash" : p.paymentMethod === "QR" ? "qr" : "unspecified";
     totals[key] += p.paidAmount ?? p.totalPrice;
   }

@@ -78,3 +78,16 @@ test("hour fill rate divides by days in window and courts", () => {
   assert.equal(sevenPm.PICKLEBALL.fillRate, 1 / (51 * 2));
   assert.equal(result.hours.length, 16);
 });
+
+test("other sales land in their period and stay out of the court figures", () => {
+  const result = buildSalesInsights([booking({ paymentStatus: "PAID", paidAmount: 1000 })], "week", now, [
+    { saleDate: "2026-12-14T00:00:00.000Z", amount: 150 },
+    { saleDate: "2026-12-07T00:00:00.000Z", amount: 50 },
+    { saleDate: "2026-12-15T00:00:00.000Z", amount: 999 }, // future: excluded
+  ]);
+  assert.equal(result.totals.otherSales, 200);
+  assert.equal(result.totals.collected, 1000);
+  assert.equal(result.activities.FUTSAL.collected, 1000);
+  assert.equal(result.periods.at(-1)!.otherSales, 150);
+  assert.equal(result.periods.at(-2)!.otherSales, 50);
+});

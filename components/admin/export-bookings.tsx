@@ -48,7 +48,7 @@ export default function ExportBookings() {
     <section style={{ border: "1px solid var(--line)", borderRadius: "18px", background: "var(--bg-soft)", padding: "1.25rem" }}>
       <h2 style={{ fontSize: "16px", fontWeight: 600, color: "var(--fg)", letterSpacing: "-0.02em" }}>Export bookings</h2>
       <p style={{ fontSize: "13px", color: "var(--fg-dim)", marginTop: 4, lineHeight: 1.5 }}>
-        Every booking played in the range, with payments, as a spreadsheet file (CSV).
+        Every booking played in the range, with payments and other sales, as a spreadsheet file (CSV).
       </p>
       <div style={{ marginTop: "1rem", display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "flex-end" }}>
         <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: "12px", color: "var(--fg-dim)" }}>

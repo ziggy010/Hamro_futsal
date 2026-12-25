@@ -12,12 +12,11 @@ export async function GET(req: Request) {
       new URL(req.url).searchParams.get("period") === "month" ? "month" : "week";
     const now = new Date();
 
-    const bookings = await prisma.booking.findMany({
+    const range = { gte: parseDateKey(insightWindowStart(period, now))!, lte: venueToday(now) };
+
+    const [bookings, otherSales] = await Promise.all([prisma.booking.findMany({
       where: {
-        bookingDate: {
-          gte: parseDateKey(insightWindowStart(period, now))!,
-          lte: venueToday(now),
-        },
+        bookingDate: range,
         status: { in: ["PRIVATE_CONFIRMED", "OPEN_PENDING_FILL", "OPEN_CONFIRMED", "NO_SHOW"] },
       },
       select: {
@@ -28,9 +27,9 @@ export async function GET(req: Request) {
         totalPrice: true,
         slots: { select: { startHour: true, activity: true } },
       },
-    });
+    }), prisma.otherSale.findMany({ where: { saleDate: range }, select: { saleDate: true, amount: true } })]);
 
-    return NextResponse.json({ success: true, ...buildSalesInsights(bookings, period, now) });
+    return NextResponse.json({ success: true, ...buildSalesInsights(bookings, period, now, otherSales) });
   } catch (error: unknown) {
     if (isUnauthorizedError(error)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

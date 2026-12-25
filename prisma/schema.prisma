@@ -187,6 +187,18 @@ model SlotBlock {
   @@index([blockDate, activity, courtNumber])
 }
 
+// Money from people who buy something without playing (juice, snacks...).
+model OtherSale {
+  id            String        @id @default(cuid())
+  saleDate      DateTime
+  amount        Int
+  paymentMethod PaymentMethod
+  note          String?
+  createdAt     DateTime      @default(now())
+
+  @@index([saleDate])
+}
+
 // Walk-ins the admin deleted from the "save as customers" list, by phone digits.
 model HiddenWalkin {
   phone     String   @id

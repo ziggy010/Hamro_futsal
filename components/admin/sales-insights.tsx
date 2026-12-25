@@ -45,7 +45,7 @@ function RevenueBars({ data }: { data: Insights }) {
         </span>
         <span className="font-mono text-xl font-semibold tabular-nums text-white">{npr(current.bookedValue)}</span>
         <span className="text-xs text-[var(--fg-3)]">
-          {npr(current.collected)} collected · {current.hours} hr{current.hours === 1 ? "" : "s"} · {current.noShows} no-show{current.noShows === 1 ? "" : "s"}
+          {npr(current.collected + current.otherSales)} collected{current.otherSales > 0 ? ` (${npr(current.otherSales)} from other sales)` : ""} · {current.hours} hr{current.hours === 1 ? "" : "s"} · {current.noShows} no-show{current.noShows === 1 ? "" : "s"}
         </span>
       </div>
 
@@ -68,7 +68,7 @@ function RevenueBars({ data }: { data: Insights }) {
             <button
               key={p.key}
               type="button"
-              aria-label={`${p.label}: ${npr(p.bookedValue)} booked, ${npr(p.collected)} collected`}
+              aria-label={`${p.label}: ${npr(p.bookedValue)} booked, ${npr(p.collected + p.otherSales)} collected`}
               onMouseEnter={() => setActive(index)}
               onFocus={() => setActive(index)}
               onBlur={() => setActive(null)}
@@ -96,15 +96,18 @@ function RevenueBars({ data }: { data: Insights }) {
         ))}
       </div>
 
-      <table className="sr-only">
-        <caption>Booked value by {data.period}</caption>
-        <thead><tr><th>Period</th><th>Booked</th><th>Collected</th><th>Hours</th><th>No-shows</th></tr></thead>
-        <tbody>
-          {data.periods.map((p) => (
-            <tr key={p.key}><td>{p.label}</td><td>{p.bookedValue}</td><td>{p.collected}</td><td>{p.hours}</td><td>{p.noShows}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      {/* The wrapper hides it: a table ignores sr-only's 1px width and would widen the page on phones. */}
+      <div className="sr-only">
+        <table>
+          <caption>Booked value by {data.period}</caption>
+          <thead><tr><th>Period</th><th>Booked</th><th>Collected from games</th><th>Other sales</th><th>Hours</th><th>No-shows</th></tr></thead>
+          <tbody>
+            {data.periods.map((p) => (
+              <tr key={p.key}><td>{p.label}</td><td>{p.bookedValue}</td><td>{p.collected}</td><td>{p.otherSales}</td><td>{p.hours}</td><td>{p.noShows}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -195,7 +198,8 @@ function HourGrid({ data }: { data: Insights }) {
   );
 }
 
-export default function SalesInsights() {
+/** Reloads when `version` changes, e.g. after a sale is added. */
+export default function SalesInsights({ version = 0 }: { version?: number }) {
   const [period, setPeriod] = useState<InsightPeriod>("week");
   const [data, setData] = useState<Insights | null>(null);
   const [error, setError] = useState("");
@@ -220,7 +224,7 @@ export default function SalesInsights() {
       }
     })();
     return () => controller.abort();
-  }, [period, retry]);
+  }, [period, retry, version]);
 
   const toggle = (
     <div role="group" aria-label="Group by" className="flex rounded-full border border-[var(--line)] p-1">
@@ -256,7 +260,7 @@ export default function SalesInsights() {
 
   const tiles = [
     { label: "Booked value", value: npr(data.totals.bookedValue) },
-    { label: "Collected", value: npr(data.totals.collected) },
+    { label: "Total collected", value: npr(data.totals.collected + data.totals.otherSales), note: data.totals.otherSales > 0 ? `${npr(data.totals.otherSales)} from other sales` : undefined },
     { label: "Hours played", value: String(data.totals.hours) },
     { label: "No-show rate", value: pct(data.totals.noShowRate), note: `${data.totals.noShows} no-show${data.totals.noShows === 1 ? "" : "s"}` },
   ];
@@ -279,7 +283,7 @@ export default function SalesInsights() {
         </div>
         <RevenueBars data={data} />
         <p className="mt-4 text-[11px] text-[var(--fg-dim)]">
-          By game date, up to today. Booked value excludes cancellations and no-shows; collected includes any payment taken from a no-show.
+          By day, up to today. Booked value excludes cancellations and no-shows; collected includes any payment taken from a no-show.
         </p>
       </Panel>
 

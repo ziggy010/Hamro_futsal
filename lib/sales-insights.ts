@@ -12,6 +12,8 @@ export type InsightBooking = {
   slots: { startHour: number; activity: InsightActivity }[];
 };
 
+export type InsightOtherSale = { saleDate: Date | string; amount: number };
+
 export const OPEN_HOUR = 6;
 export const CLOSE_HOUR = 22;
 export const COURTS: Record<InsightActivity, number> = { FUTSAL: 1, PICKLEBALL: 2 };
@@ -21,8 +23,8 @@ const ACTIVE = new Set(["PRIVATE_CONFIRMED", "OPEN_PENDING_FILL", "OPEN_CONFIRME
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-type Totals = { bookedValue: number; collected: number; hours: number; bookings: number; noShows: number };
-const emptyTotals = (): Totals => ({ bookedValue: 0, collected: 0, hours: 0, bookings: 0, noShows: 0 });
+type Totals = { bookedValue: number; collected: number; otherSales: number; hours: number; bookings: number; noShows: number };
+const emptyTotals = (): Totals => ({ bookedValue: 0, collected: 0, otherSales: 0, hours: 0, bookings: 0, noShows: 0 });
 
 const keyOf = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -55,11 +57,13 @@ export function insightWindowStart(period: InsightPeriod, now: Date = new Date()
  * Sales by week or month, by activity and by hour, for games played from the
  * start of the window up to today (venue time). Booked value counts active
  * bookings only; collected counts every paid booking, no-shows included.
+ * Other sales (bought without playing) are kept apart from collected.
  */
 export function buildSalesInsights(
   bookings: InsightBooking[],
   period: InsightPeriod,
   now: Date = new Date(),
+  otherSales: InsightOtherSale[] = [],
 ) {
   const todayKey = venueDateKey(now);
   const today = parseDateKey(todayKey)!;
@@ -108,6 +112,14 @@ export function buildSalesInsights(
       const index = slot.startHour - OPEN_HOUR;
       if (index >= 0 && index < hourCounts[activity].length) hourCounts[activity][index] += 1;
     }
+  }
+
+  for (const sale of otherSales) {
+    const dateKey = storedDateKey(sale.saleDate);
+    if (dateKey < windowStartKey || dateKey > todayKey) continue;
+    totals.otherSales += sale.amount;
+    const bucket = periodByKey.get(keyOf(periodStart(parseDateKey(dateKey)!, period)));
+    if (bucket) bucket.otherSales += sale.amount;
   }
 
   const hours = hourCounts.FUTSAL.map((_, index) => {

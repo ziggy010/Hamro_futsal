@@ -21,7 +21,7 @@ const STATUS: Record<string, string> = {
   NO_SHOW: "No-show",
 };
 
-/** Bookings by play date as a CSV file: /api/admin/export?from=2026-12-01&to=2026-12-31 */
+/** Bookings by play date, then other sales, as a CSV file: /api/admin/export?from=2026-12-01&to=2026-12-31 */
 export async function GET(req: Request) {
   try {
     await requireAdmin();
@@ -35,6 +35,10 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: `Export up to ${MAX_DAYS} days at a time` }, { status: 400 });
     }
 
+    const otherSales = await prisma.otherSale.findMany({
+      where: { saleDate: { gte: venueDayRange(from).start, lt: venueDayRange(to).end } },
+      orderBy: [{ saleDate: "asc" }, { createdAt: "asc" }],
+    });
     const bookings = await prisma.booking.findMany({
       where: { bookingDate: { gte: venueDayRange(from).start, lt: venueDayRange(to).end } },
       orderBy: [{ bookingDate: "asc" }, { createdAt: "asc" }],
@@ -89,6 +93,15 @@ export async function GET(req: Request) {
         nepalTime(b.createdAt),
         b.seriesId ? "Yes" : "",
         b.paymentNote ?? "",
+      ]);
+    }
+
+    // Same 19 columns as the bookings, with the game details left empty.
+    for (const sale of otherSales) {
+      rows.push([
+        sale.id.slice(-8).toUpperCase(), storedDateKey(sale.saleDate), "", "", "", "Other sale", "", "", "", "",
+        "", "Paid", sale.amount, sale.amount, PAYMENT_METHOD_LABEL[sale.paymentMethod], nepalTime(sale.createdAt), "", "",
+        sale.note ?? "",
       ]);
     }
 
