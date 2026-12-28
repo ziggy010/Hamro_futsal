@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { isLedgerOwner } from "../lib/ledger-auth";
-import { ledgerLines } from "../lib/ledger-totals";
+import { ledgerLines, shareByHour } from "../lib/ledger-totals";
 
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const stranger = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -38,17 +38,25 @@ test("only a current, genuine sign-in of the ledger's owners is accepted", async
 });
 
 test("payments are added up by play date, activity and method", () => {
-  const futsal = { bookingDate: "2026-12-27T00:00:00.000Z", totalPrice: 1200, paidAmount: null, paymentMethod: "CASH" as const, slots: [{ activity: "FUTSAL" as const }] };
+  const futsal = { bookingDate: "2026-12-27T00:00:00.000Z", totalPrice: 1200, paidAmount: null, paymentMethod: "CASH" as const, slots: [{ activity: "FUTSAL" as const, startHour: 18, courtNumber: 1, price: 1200 }] };
   assert.deepEqual(ledgerLines([
     futsal,
-    { ...futsal, paidAmount: 1000 },
+    { ...futsal, paidAmount: 1000, slots: [{ ...futsal.slots[0], startHour: 8 }, { ...futsal.slots[0], startHour: 7 }] },
     { ...futsal, paymentMethod: "QR" },
     { ...futsal, paymentMethod: null, paidAmount: 0 },
-    { ...futsal, bookingDate: "2026-12-27T18:15:00.000Z", slots: [{ activity: "PICKLEBALL" }], paidAmount: 800 },
+    { ...futsal, bookingDate: "2026-12-27T18:15:00.000Z", slots: [{ activity: "PICKLEBALL", startHour: 9, courtNumber: 2, price: 800 }], paidAmount: 800 },
   ], [{ saleDate: "2026-12-28T00:00:00.000Z", amount: 150, paymentMethod: "QR" }]), [
-    { date: "2026-12-27", kind: "futsal", method: "cash", amount: 2200 },
-    { date: "2026-12-27", kind: "futsal", method: "qr", amount: 1200 },
-    { date: "2026-12-28", kind: "other", method: "qr", amount: 150 },
-    { date: "2026-12-28", kind: "pickleball", method: "cash", amount: 800 },
+    { date: "2026-12-27", kind: "futsal", method: "cash", amount: 2200, hours: [{ hour: 7, amount: 500 }, { hour: 8, amount: 500 }, { hour: 18, amount: 1200 }] },
+    { date: "2026-12-27", kind: "futsal", method: "qr", amount: 1200, hours: [{ hour: 18, amount: 1200 }] },
+    { date: "2026-12-28", kind: "other", method: "qr", amount: 150, hours: [] },
+    { date: "2026-12-28", kind: "pickleball", method: "cash", amount: 800, hours: [{ hour: 9, court: 2, amount: 800 }] },
   ]);
+});
+
+test("a payment shared over its hours always adds up", () => {
+  const slots = [{ startHour: 7, price: 1000 }, { startHour: 8, price: 1000 }, { startHour: 9, price: 1000 }];
+  assert.deepEqual(shareByHour(1000, slots).map((s) => s.amount), [333, 334, 333]);
+  assert.deepEqual(shareByHour(1500, [{ startHour: 8, price: 1000 }, { startHour: 7, price: 500 }]).map((s) => [s.slot.startHour, s.amount]), [[7, 500], [8, 1000]]);
+  assert.deepEqual(shareByHour(500, [{ startHour: 7, price: 0 }, { startHour: 8, price: 0 }]).map((s) => s.amount), [250, 250]);
+  assert.deepEqual(shareByHour(500, []), []);
 });
