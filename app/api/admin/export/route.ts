@@ -3,7 +3,9 @@ import { prisma } from "@/src/lib/prisma";
 import { requireAdmin } from "@/src/lib/require-admin";
 import { isUnauthorizedError } from "@/lib/utils/error-message";
 import { toCsv } from "@/lib/csv";
-import { PAYMENT_METHOD_LABEL } from "@/lib/payment";
+import { billOf, itemsLabel } from "@/lib/bill";
+import { BILL_PARTS } from "@/lib/bill-select";
+import { PAYMENT_METHOD_LABEL, takingsByMethod } from "@/lib/payment";
 import { parseDateKey, storedDateKey, venueDateKey, venueDayRange } from "@/lib/venue-time";
 
 const MAX_DAYS = 366;
@@ -48,10 +50,7 @@ export async function GET(req: Request) {
         customerName: true,
         customerPhone: true,
         status: true,
-        paymentStatus: true,
-        totalPrice: true,
-        paidAmount: true,
-        paymentMethod: true,
+        ...BILL_PARTS,
         paymentNote: true,
         paidAt: true,
         createdAt: true,
@@ -63,7 +62,8 @@ export async function GET(req: Request) {
 
     const rows: unknown[][] = [[
       "Booking ref", "Play date", "Start", "End", "Hours", "Activity", "Court", "Customer", "Phone", "Email",
-      "Status", "Payment", "Total (NPR)", "Paid (NPR)", "Paid by", "Paid at (Nepal)", "Booked at (Nepal)", "Weekly series", "Payment note",
+      "Status", "Payment", "Court price (NPR)", "Paid (NPR)", "Paid by", "Paid at (Nepal)", "Booked at (Nepal)", "Weekly series", "Payment note",
+      "Items", "Items (NPR)", "Paid cash (NPR)", "Paid QR (NPR)",
     ]];
     const nepalTime = (date: Date | null) =>
       date ? date.toLocaleString("en-GB", { timeZone: "Asia/Kathmandu", dateStyle: "short", timeStyle: "short" }) : "";
@@ -72,6 +72,8 @@ export async function GET(req: Request) {
       const slots = [...b.slots].sort((a, c) => a.startHour - c.startHour);
       const first = slots[0];
       const last = slots[slots.length - 1];
+      const bill = billOf(b);
+      const takings = takingsByMethod(bill.payments);
       const pickleball = first?.activity === "PICKLEBALL";
       rows.push([
         b.id.slice(-8).toUpperCase(),
@@ -85,23 +87,27 @@ export async function GET(req: Request) {
         b.customerPhone ?? "",
         b.user?.email ?? "",
         STATUS[b.status] ?? b.status,
-        b.paymentStatus === "PAID" ? "Paid" : "Unpaid",
+        b.paymentStatus === "PAID" ? "Paid" : bill.paid > 0 ? "Part paid" : "Unpaid",
         b.totalPrice,
-        b.paymentStatus === "PAID" ? (b.paidAmount ?? b.totalPrice) : "",
-        b.paymentMethod ? PAYMENT_METHOD_LABEL[b.paymentMethod] : "",
+        b.paymentStatus === "PAID" || bill.paid > 0 ? bill.paid : "",
+        [takings.cash && "Cash", takings.qr && "QR"].filter(Boolean).join(" + "),
         nepalTime(b.paidAt),
         nepalTime(b.createdAt),
         b.seriesId ? "Yes" : "",
         b.paymentNote ?? "",
+        itemsLabel(b.items),
+        bill.items || "",
+        takings.cash || "",
+        takings.qr || "",
       ]);
     }
 
-    // Same 19 columns as the bookings, with the game details left empty.
+    // Same columns as the bookings, with the game details left empty.
     for (const sale of otherSales) {
       rows.push([
         sale.id.slice(-8).toUpperCase(), storedDateKey(sale.saleDate), "", "", "", "Other sale", "", "", "", "",
         "", "Paid", sale.amount, sale.amount, PAYMENT_METHOD_LABEL[sale.paymentMethod], nepalTime(sale.createdAt), "", "",
-        sale.note ?? "",
+        sale.note ?? "", "", "", sale.paymentMethod === "CASH" ? sale.amount : "", sale.paymentMethod === "QR" ? sale.amount : "",
       ]);
     }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import { isLedgerOwner } from "@/lib/ledger-auth";
+import { BILL_PARTS } from "@/lib/bill-select";
 import { LEDGER_FROM, LEDGER_STATUSES, ledgerLines } from "@/lib/ledger-totals";
 import { parseDateKey, venueDayRange } from "@/lib/venue-time";
 
@@ -38,8 +39,8 @@ export async function GET(req: Request) {
 
     const [bookings, otherSales] = await Promise.all([
       prisma.booking.findMany({
-        where: { bookingDate: range, paymentStatus: "PAID", status: { in: [...LEDGER_STATUSES] } },
-        select: { bookingDate: true, paidAmount: true, totalPrice: true, paymentMethod: true, slots: { select: { activity: true, startHour: true, courtNumber: true, price: true } } },
+        where: { bookingDate: range, status: { in: [...LEDGER_STATUSES] }, OR: [{ paymentStatus: "PAID" }, { payments: { some: {} } }] },
+        select: { bookingDate: true, ...BILL_PARTS, slots: { select: { activity: true, startHour: true, courtNumber: true, price: true } } },
       }),
       prisma.otherSale.findMany({ where: { saleDate: range }, select: { saleDate: true, amount: true, paymentMethod: true } }),
     ]);

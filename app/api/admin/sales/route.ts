@@ -3,6 +3,8 @@ import { prisma } from "../../../../src/lib/prisma";
 import { requireAdmin } from "../../../../src/lib/require-admin";
 import { getErrorMessage } from "@/lib/utils/error-message";
 import { isUnauthorizedError } from "@/lib/utils/error-message";
+import { billOf, paymentsOf } from "@/lib/bill";
+import { BILL_PARTS } from "@/lib/bill-select";
 import { takingsByMethod } from "@/lib/payment";
 import { parseDateKey, venueDayRange, venueToday } from "@/lib/venue-time";
 
@@ -29,6 +31,8 @@ export async function GET(req: Request) {
         user: { select: { id: true, name: true, phone: true, email: true } },
         slots: true,
         openGame: true,
+        items: BILL_PARTS.items,
+        payments: BILL_PARTS.payments,
       },
       orderBy: {
         createdAt: "desc",
@@ -46,54 +50,23 @@ export async function GET(req: Request) {
       0,
     );
 
-    const collectedRevenue = bookings
-      .filter((b: BookingItem) => b.paymentStatus === "PAID")
-      .reduce(
-        (sum: number, b: BookingItem) => sum + (b.paidAmount ?? b.totalPrice),
-        0,
-      );
-
-    const pendingRevenue = bookings
-      .filter((b: BookingItem) => b.paymentStatus === "PENDING")
-      .reduce((sum: number, b: BookingItem) => sum + b.totalPrice, 0);
-
-    const privateRevenue = bookings
-      .filter(
-        (b: BookingItem) =>
-          b.bookingType === "PRIVATE" && b.paymentStatus === "PAID",
-      )
-      .reduce(
-        (sum: number, b: BookingItem) => sum + (b.paidAmount ?? b.totalPrice),
-        0,
-      );
-
-    const openRevenue = bookings
-      .filter(
-        (b: BookingItem) =>
-          b.bookingType === "OPEN" && b.paymentStatus === "PAID",
-      )
-      .reduce(
-        (sum: number, b: BookingItem) => sum + (b.paidAmount ?? b.totalPrice),
-        0,
-      );
+    const bills = bookings.map(billOf);
+    const collectedRevenue = bills.reduce((sum, bill) => sum + bill.paid, 0);
+    const itemsRevenue = bills.reduce((sum, bill) => sum + bill.itemsPaid, 0);
+    const pendingRevenue = bills.reduce((sum, bill) => sum + bill.due, 0);
 
     return NextResponse.json({
       success: true,
       totalRevenue,
+      // Everything received for games, and the part of it that was for items.
       collectedRevenue,
+      itemsRevenue,
       pendingRevenue,
-      privateRevenue,
-      openRevenue,
       otherRevenue: otherSales.reduce((sum, sale) => sum + sale.amount, 0),
       // Games and other sales together, to check against the drawer and QR app.
       takings: takingsByMethod([
-        ...bookings,
-        ...otherSales.map((sale) => ({
-          paymentStatus: "PAID" as const,
-          paymentMethod: sale.paymentMethod,
-          paidAmount: sale.amount,
-          totalPrice: sale.amount,
-        })),
+        ...bookings.flatMap(paymentsOf),
+        ...otherSales.map((sale) => ({ amount: sale.amount, method: sale.paymentMethod })),
       ]),
       otherSales,
       bookings,

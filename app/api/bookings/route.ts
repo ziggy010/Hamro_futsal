@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../src/lib/prisma";
+import { BILL_PARTS } from "@/lib/bill-select";
 import { requireAdmin } from "../../../src/lib/require-admin";
 import {
   getErrorMessage,
@@ -28,12 +29,9 @@ export async function GET() {
         customerName: true,
         customerPhone: true,
         seriesId: true,
-        paymentStatus: true,
         paidAt: true,
-        paidAmount: true,
-        paymentMethod: true,
         paymentNote: true,
-        totalPrice: true,
+        ...BILL_PARTS,
         createdAt: true,
         user: { select: { id: true, name: true, phone: true, email: true } },
         slots: {

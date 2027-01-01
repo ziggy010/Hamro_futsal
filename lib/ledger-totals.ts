@@ -1,3 +1,4 @@
+import { splitPayments, type BillBooking } from "./bill";
 import { storedDateKey } from "./venue-time";
 
 /** First play date the ledger takes from this site. Earlier sales were typed into it by hand. */
@@ -17,11 +18,8 @@ export type LedgerLine = {
   hours: LedgerHour[];
 };
 
-type LedgerBooking = {
+type LedgerBooking = BillBooking & {
   bookingDate: Date | string;
-  paidAmount: number | null;
-  totalPrice: number;
-  paymentMethod: Method;
   slots: { activity: "FUTSAL" | "PICKLEBALL"; startHour: number; courtNumber: number; price: number }[];
 };
 type LedgerOtherSale = { saleDate: Date | string; amount: number; paymentMethod: Method };
@@ -55,10 +53,13 @@ export function ledgerLines(paidBookings: LedgerBooking[], otherSales: LedgerOth
   };
   for (const b of paidBookings) {
     const pickleball = b.slots[0]?.activity === "PICKLEBALL";
-    const paid = b.paidAmount ?? b.totalPrice;
-    add(b.bookingDate, pickleball ? "pickleball" : "futsal", b.paymentMethod, paid, shareByHour(paid, b.slots).map(({ slot, amount }) => (
-      { hour: slot.startHour, ...(pickleball && { court: slot.courtNumber }), amount }
-    )));
+    // A bill paid in cash and QR gives a line for each. Items go with the other sales.
+    for (const { method, court, items } of splitPayments(b)) {
+      add(b.bookingDate, pickleball ? "pickleball" : "futsal", method, court, shareByHour(court, b.slots).map(({ slot, amount }) => (
+        { hour: slot.startHour, ...(pickleball && { court: slot.courtNumber }), amount }
+      )));
+      add(b.bookingDate, "other", method, items);
+    }
   }
   for (const s of otherSales) add(s.saleDate, "other", s.paymentMethod, s.amount);
   // A fixed order, so the ledger can tell when nothing has changed.

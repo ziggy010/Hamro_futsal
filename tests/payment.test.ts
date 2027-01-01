@@ -1,27 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isPaymentMethod, paidLabel, parsePaymentNote, PAYMENT_NOTE_MAX, takingsByMethod } from "../lib/payment";
+import { isPaymentMethod, parsePaymentNote, PAYMENT_NOTE_MAX, takingsByMethod } from "../lib/payment";
 
-const paid = (paymentMethod: "CASH" | "QR" | null, paidAmount: number | null = 800) => ({
-  paymentStatus: "PAID" as const, paymentMethod, paidAmount, totalPrice: 1200,
-});
-
-test("takings split by method and leave out unpaid bookings", () => {
+test("takings are added up by method", () => {
   assert.deepEqual(takingsByMethod([
-    paid("CASH"),
-    paid("CASH", 0),
-    paid("QR", null),
-    paid(null, 500),
-    { ...paid("CASH"), paymentStatus: "PENDING" },
-  ]), { cash: 800, qr: 1200, unspecified: 500 });
+    { amount: 800, method: "CASH" }, { amount: 75, method: "CASH" }, { amount: 1200, method: "QR" }, { amount: 500, method: null },
+  ]), { cash: 875, qr: 1200, unspecified: 500 });
 });
 
-test("only cash and QR are accepted, and older payments still read as paid", () => {
+test("only cash and QR are accepted", () => {
   assert.equal(isPaymentMethod("CASH"), true);
   assert.equal(isPaymentMethod("QR"), true);
   for (const bad of ["cash", "CARD", "", null, undefined]) assert.equal(isPaymentMethod(bad), false);
-  assert.equal(paidLabel("QR"), "Paid · QR");
-  assert.equal(paidLabel(null), "Paid");
 });
 
 test("payment notes are optional, trimmed and limited in length", () => {

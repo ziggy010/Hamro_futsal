@@ -49,6 +49,7 @@ export async function POST(req: Request) {
             email: true,
           },
         },
+        _count: { select: { items: true, payments: true } },
       },
     });
 
@@ -76,6 +77,15 @@ export async function POST(req: Request) {
           { status: 400 },
         );
       }
+    }
+
+    if (booking._count.items || booking._count.payments) {
+      return NextResponse.json(
+        { error: isAdmin
+          ? "This booking has items or payments on its bill. Remove them before cancelling."
+          : "Something has already been added to this booking's bill. Please call the venue to cancel." },
+        { status: 400 },
+      );
     }
 
     // Update booking status

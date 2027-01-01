@@ -1,15 +1,13 @@
+import { billOf, type BillBooking } from "./bill";
 import { CLOSE_HOUR, OPEN_HOUR } from "./hours";
 import { parseDateKey, storedDateKey, venueDateKey } from "./venue-time";
 
 export type InsightPeriod = "week" | "month";
 export type InsightActivity = "FUTSAL" | "PICKLEBALL";
 
-export type InsightBooking = {
+export type InsightBooking = BillBooking & {
   bookingDate: Date | string;
   status: string;
-  paymentStatus: "PENDING" | "PAID";
-  paidAmount: number | null;
-  totalPrice: number;
   slots: { startHour: number; activity: InsightActivity }[];
 };
 
@@ -56,7 +54,7 @@ export function insightWindowStart(period: InsightPeriod, now: Date = new Date()
  * Sales by week or month, by activity and by hour, for games played from the
  * start of the window up to today (venue time). Booked value counts active
  * bookings only; collected counts every paid booking, no-shows included.
- * Other sales (bought without playing) are kept apart from collected.
+ * Items and other sales are kept apart from collected.
  */
 export function buildSalesInsights(
   bookings: InsightBooking[],
@@ -94,10 +92,11 @@ export function buildSalesInsights(
 
     const bucket = periodByKey.get(keyOf(periodStart(parseDateKey(dateKey)!, period)));
     const activity = booking.slots[0].activity === "PICKLEBALL" ? "PICKLEBALL" : "FUTSAL";
-    const collected = booking.paymentStatus === "PAID" ? booking.paidAmount ?? booking.totalPrice : 0;
+    const { courtPaid: collected, itemsPaid } = billOf(booking);
 
     for (const target of [totals, activities[activity], bucket].filter(Boolean) as Totals[]) {
       target.collected += collected;
+      target.otherSales += itemsPaid;
       target.hours += booking.slots.length;
       if (active) {
         target.bookings += 1;

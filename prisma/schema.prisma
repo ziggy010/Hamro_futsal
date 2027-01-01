@@ -96,6 +96,7 @@ model Booking {
   paymentMethod PaymentMethod?
   paymentNote   String?
   totalPrice    Int
+  discount      Int           @default(0)
   notes         String?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
@@ -103,11 +104,42 @@ model Booking {
   user     User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   slots    BookingSlot[]
   openGame OpenGame?
+  items    BookingItem[]
+  payments BookingPayment[]
 
   @@index([bookingDate])
   @@index([seriesId])
   @@index([status])
   @@index([bookingType])
+}
+
+// Something a group took (water, cigarettes...), at the price it was sold for.
+model BookingItem {
+  id        String   @id @default(cuid())
+  bookingId String
+  itemId    String
+  name      String
+  price     Int
+  quantity  Int
+  createdAt DateTime @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, itemId])
+}
+
+// One payment towards a booking's bill; a group can pay in several parts.
+// Bookings paid before 2027 have none: their amount is Booking.paidAmount.
+model BookingPayment {
+  id        String         @id @default(cuid())
+  bookingId String
+  amount    Int
+  method    PaymentMethod?
+  createdAt DateTime       @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
 }
 
 model BookingSlot {

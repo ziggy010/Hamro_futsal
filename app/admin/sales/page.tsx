@@ -7,12 +7,16 @@ import StatePanel from "@/components/ui/state-panel";
 import SalesInsights from "@/components/admin/sales-insights";
 import { AddSaleButton, OtherSalesList, type OtherSale } from "@/components/admin/other-sales";
 import ExportBookings from "@/components/admin/export-bookings";
-import { paidLabel, type PaymentMethod } from "@/lib/payment";
+import { billOf, itemsLabel, paymentLabel, type BillItem, type BillPayment } from "@/lib/bill";
+import type { PaymentMethod } from "@/lib/payment";
 import { parseDateKey, venueDateKey } from "@/lib/venue-time";
 
 type Booking = {
   id: string;
   totalPrice: number;
+  discount: number;
+  items: BillItem[];
+  payments: BillPayment[];
   paidAmount: number | null;
   createdAt: string;
   bookingDate: string;
@@ -44,6 +48,7 @@ type SalesResponse = {
   success: boolean;
   totalRevenue: number;
   collectedRevenue: number;
+  itemsRevenue: number;
   pendingRevenue: number;
   takings: { cash: number; qr: number; unspecified: number };
   otherRevenue: number;
@@ -90,8 +95,8 @@ export default function AdminSalesPage() {
   const npr = (value = 0) => `NPR ${value.toLocaleString()}`;
   const headerStats = [
     { label: "Total collected", value: npr((data?.collectedRevenue ?? 0) + (data?.otherRevenue ?? 0)) },
-    { label: "From games", value: npr(data?.collectedRevenue) },
-    { label: "Other sales", value: npr(data?.otherRevenue) },
+    { label: "Court", value: npr((data?.collectedRevenue ?? 0) - (data?.itemsRevenue ?? 0)) },
+    { label: "Items and other", value: npr((data?.itemsRevenue ?? 0) + (data?.otherRevenue ?? 0)) },
     { label: "Pending", value: npr(data?.pendingRevenue) },
     { label: "Booked value", value: npr(data?.totalRevenue) },
     { label: "Games paid", value: bookingCount > 0 ? `${paidCount} of ${bookingCount}` : "—" },
@@ -222,7 +227,9 @@ export default function AdminSalesPage() {
                       />
                     </div>
                   ) : (
-                    data.bookings.map((booking) => (
+                    data.bookings.map((booking) => {
+                      const bill = billOf(booking);
+                      return (
                       <div
                         key={booking.id}
                         style={{ borderTop: "1px solid var(--line)", padding: "1.125rem 0", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap" }}
@@ -231,28 +238,34 @@ export default function AdminSalesPage() {
                           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.375rem" }}>
                             <p style={{ fontSize: "14px", fontWeight: 600, color: "var(--fg)" }}>{booking.customerName}</p>
                             <StatusBadge color={booking.paymentStatus === "PAID" ? "var(--accent)" : "#F4D35E"}>
-                              {booking.paymentStatus === "PAID" ? paidLabel(booking.paymentMethod) : "Pending"}
+                              {paymentLabel(booking)}
                             </StatusBadge>
                           </div>
                           <p style={{ fontSize: "12px", color: "var(--fg-dim)" }}>
                             {gameTime(booking)}
                           </p>
+                          {booking.items.length > 0 ? (
+                            <p className="mt-1 break-words text-xs text-[var(--fg-3)]">Items: {itemsLabel(booking.items)}</p>
+                          ) : null}
                           {booking.paymentNote ? (
                             <p className="mt-1 break-words text-xs text-[var(--fg-3)]">Note: {booking.paymentNote}</p>
                           ) : null}
                         </div>
                         <div style={{ textAlign: "right" }}>
                           <span style={{ fontFamily: "var(--f-mono)", fontSize: "15px", fontWeight: 600, color: booking.paymentStatus === "PAID" ? "var(--accent)" : "var(--fg)", letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", display: "block" }}>
-                            NPR {(booking.paymentStatus === "PAID" ? booking.paidAmount ?? booking.totalPrice : booking.totalPrice).toLocaleString()}
+                            NPR {(booking.paymentStatus === "PAID" ? bill.paid : bill.total).toLocaleString()}
                           </span>
-                          {booking.paymentStatus === "PAID" && booking.paidAmount !== null && booking.paidAmount !== booking.totalPrice ? (
-                            <span style={{ display: "block", marginTop: 3, fontSize: "11px", color: "var(--fg-dim)" }}>
-                              Booked at NPR {booking.totalPrice.toLocaleString()}
-                            </span>
-                          ) : null}
+                          {[
+                            bill.items > 0 ? `Court ${bill.court.toLocaleString()} + items ${bill.items.toLocaleString()}` : "",
+                            booking.paymentStatus !== "PAID" && bill.paid > 0 ? `Paid ${bill.paid.toLocaleString()} so far` : "",
+                            booking.paymentStatus === "PAID" && bill.paid !== bill.total ? (bill.items > 0 ? `Bill was NPR ${bill.total.toLocaleString()}` : `Booked at NPR ${bill.total.toLocaleString()}`) : "",
+                          ].filter(Boolean).map((line) => (
+                            <span key={line} style={{ display: "block", marginTop: 3, fontSize: "11px", color: "var(--fg-dim)" }}>{line}</span>
+                          ))}
                         </div>
                       </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>

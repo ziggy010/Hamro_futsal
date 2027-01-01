@@ -18,25 +18,11 @@ export function parsePaymentNote(value: unknown): string | null | undefined {
   return note || null;
 }
 
-/** "Paid · Cash", or just "Paid" for payments recorded before methods were saved. */
-export function paidLabel(method?: PaymentMethod | null) {
-  return method ? `Paid · ${PAYMENT_METHOD_LABEL[method]}` : "Paid";
-}
-
-type Payment = {
-  paymentStatus: "PENDING" | "PAID";
-  paymentMethod: PaymentMethod | null;
-  paidAmount: number | null;
-  totalPrice: number;
-};
-
-/** What was collected for these bookings, split by how it was paid. */
-export function takingsByMethod(payments: Payment[]) {
+/** Payments added up by how they were made. */
+export function takingsByMethod(payments: { amount: number; method: PaymentMethod | null }[]) {
   const totals = { cash: 0, qr: 0, unspecified: 0 };
-  for (const p of payments) {
-    if (p.paymentStatus !== "PAID") continue;
-    const key = p.paymentMethod === "CASH" ? "cash" : p.paymentMethod === "QR" ? "qr" : "unspecified";
-    totals[key] += p.paidAmount ?? p.totalPrice;
+  for (const { amount, method } of payments) {
+    totals[method === "CASH" ? "cash" : method === "QR" ? "qr" : "unspecified"] += amount;
   }
   return totals;
 }

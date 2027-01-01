@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "../../../../../src/lib/prisma";
 import { requireAdmin } from "../../../../../src/lib/require-admin";
 import { getErrorMessage, isUnauthorizedError } from "@/lib/utils/error-message";
+import { BILL_PARTS } from "@/lib/bill-select";
 import { buildSalesInsights, insightWindowStart, type InsightPeriod } from "@/lib/sales-insights";
 import { parseDateKey, venueToday } from "@/lib/venue-time";
 
@@ -22,9 +23,7 @@ export async function GET(req: Request) {
       select: {
         bookingDate: true,
         status: true,
-        paymentStatus: true,
-        paidAmount: true,
-        totalPrice: true,
+        ...BILL_PARTS,
         slots: { select: { startHour: true, activity: true } },
       },
     }), prisma.otherSale.findMany({ where: { saleDate: range }, select: { saleDate: true, amount: true } })]);

@@ -16,13 +16,13 @@ export async function POST(req: Request) {
     const cancelledCount = await prisma.$transaction(async (tx) => {
       const bookings = await tx.booking.findMany({
         where: { seriesId: body.seriesId, status: "PRIVATE_CONFIRMED" },
-        include: { slots: { select: { startHour: true } } },
+        include: { slots: { select: { startHour: true } }, _count: { select: { items: true, payments: true } } },
       });
       const now = new Date();
       const upcoming = bookings.filter((booking) =>
         booking.slots.length > 0 && bookingStart(booking.bookingDate, booking.slots) > now,
       );
-      if (upcoming.some((booking) => booking.paymentStatus === "PAID")) {
+      if (upcoming.some((booking) => booking.paymentStatus === "PAID" || booking._count.items > 0 || booking._count.payments > 0)) {
         throw new Error("PAID_FUTURE_VISIT");
       }
       if (!upcoming.length) throw new Error("NO_FUTURE_VISITS");
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     }
     const message = error instanceof Error ? error.message : "";
     if (message === "PAID_FUTURE_VISIT") {
-      return NextResponse.json({ error: "A future visit is already paid. Review that booking before cancelling the series." }, { status: 409 });
+      return NextResponse.json({ error: "A future visit already has a payment or items. Review that booking before cancelling the series." }, { status: 409 });
     }
     if (message === "NO_FUTURE_VISITS") {
       return NextResponse.json({ error: "No upcoming visits remain in this series" }, { status: 404 });

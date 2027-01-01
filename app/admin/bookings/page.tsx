@@ -4,10 +4,11 @@ import { useAdminData } from "@/lib/use-admin-data";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CalendarDays, Phone, Search, User } from "lucide-react";
-import ModalShell from "@/components/ui/modal-shell";
+import { ItemsDialog, PaymentDialog, type Bill } from "@/components/admin/booking-bill";
 import StatePanel from "@/components/ui/state-panel";
 import { selectAdminBookings, type BookingView } from "@/lib/admin-booking-list";
-import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, PAYMENT_NOTE_MAX, paidLabel, type PaymentMethod } from "@/lib/payment";
+import { billOf, itemsLabel, paymentLabel, type BillItem, type BillPayment } from "@/lib/bill";
+import type { PaymentMethod } from "@/lib/payment";
 import { getErrorMessage } from "@/lib/utils/error-message";
 import { bookingEnd, bookingStart, storedDateKey, venueDateKey } from "@/lib/venue-time";
 
@@ -30,6 +31,9 @@ type BookingApi = {
   paymentMethod?: PaymentMethod | null;
   paymentNote?: string | null;
   totalPrice: number;
+  discount: number;
+  items: BillItem[];
+  payments: BillPayment[];
   createdAt: string;
   user: { id: string; name: string; phone: string | null; email?: string | null } | null;
   slots: { id: string; startHour: number; endHour: number; price: number; activity: "FUTSAL" | "PICKLEBALL"; courtNumber: number }[];
@@ -131,11 +135,9 @@ export default function AdminBookingsPage() {
   const [view, setView] = useState<BookingView>("TODAY");
   const [selectedDay, setSelectedDay] = useState("");
   const [visibleCount, setVisibleCount] = useState(30);
-  const [paymentBooking, setPaymentBooking] = useState<BookingApi | null>(null);
-  const [paymentAmount, setPaymentAmount] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
-  const [paymentNote, setPaymentNote] = useState("");
-  const correctingPayment = paymentBooking?.paymentStatus === "PAID";
+  // The booking whose items or payment window is open.
+  const [openBill, setOpenBill] = useState<{ id: string; window: "items" | "payment" } | null>(null);
+  const billBooking = bookings.find((booking) => booking.id === openBill?.id) ?? null;
 
   useEffect(() => {
     const searchParam = searchParams.get("search");
@@ -145,79 +147,13 @@ export default function AdminBookingsPage() {
     }
   }, [searchParams]);
 
-  const openPaymentDialog = (booking: BookingApi) => {
+  const showBill = (id: string, window: "items" | "payment") => {
     setActionError("");
-    setPaymentBooking(booking);
-    setPaymentAmount(String(booking.paidAmount ?? booking.totalPrice));
-    setPaymentMethod(booking.paymentMethod ?? null);
-    setPaymentNote(booking.paymentNote ?? "");
+    setActionMessage("");
+    setOpenBill({ id, window });
   };
-
-  const handleSavePayment = async () => {
-    if (!paymentBooking) return;
-    const paidAmount = Number(paymentAmount);
-    if (!Number.isInteger(paidAmount) || paidAmount < 0) {
-      setActionError("Enter a valid amount paid.");
-      return;
-    }
-    if (!paymentMethod) {
-      setActionError("Choose cash or QR.");
-      return;
-    }
-
-    try {
-      setProcessingId(paymentBooking.id);
-      setActionError("");
-      setActionMessage("");
-      const res = await fetch("/api/bookings/mark-paid", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookingId: paymentBooking.id, action: correctingPayment ? "correct" : "record", paidAmount, paymentMethod, paymentNote }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Failed to save payment");
-      setActionMessage(`Payment ${correctingPayment ? "corrected" : "recorded"}: NPR ${paidAmount.toLocaleString()}, ${paymentMethod === "CASH" ? "cash" : "QR"}.`);
-      updateBooking(paymentBooking.id, {
-        paymentStatus: "PAID",
-        paidAmount,
-        paymentMethod,
-        paymentNote: paymentNote.trim() || null,
-        ...(correctingPayment ? {} : { paidAt: new Date().toISOString() }),
-      });
-      setPaymentBooking(null);
-      setPaymentAmount("");
-      void fetchBookings();
-    } catch (err: unknown) {
-      setActionError(getErrorMessage(err, "Error saving payment"));
-    } finally {
-      setProcessingId("");
-    }
-  };
-
-  const handleUndoPayment = async () => {
-    if (!paymentBooking || !confirm(`Mark ${paymentBooking.customerName}'s booking as not paid? The recorded amount and note will be removed.`)) return;
-    try {
-      setProcessingId(paymentBooking.id);
-      setActionError("");
-      setActionMessage("");
-      const res = await fetch("/api/bookings/mark-paid", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookingId: paymentBooking.id, action: "undo" }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Failed to remove payment");
-      setActionMessage(`${paymentBooking.customerName}'s booking is marked as not paid.`);
-      updateBooking(paymentBooking.id, { paymentStatus: "PENDING", paidAt: null, paidAmount: null, paymentMethod: null, paymentNote: null });
-      setPaymentBooking(null);
-      setPaymentAmount("");
-      void fetchBookings();
-    } catch (err: unknown) {
-      setActionError(getErrorMessage(err, "Error removing payment"));
-    } finally {
-      setProcessingId("");
-    }
-  };
+  const saveBill = ({ id, totalPrice, discount, items, payments, paymentStatus, paidAt, paidAmount, paymentMethod, paymentNote }: Bill) =>
+    updateBooking(id, { totalPrice, discount, items, payments, paymentStatus, paidAt, paidAmount, paymentMethod, paymentNote });
 
   const handleNoShow = async (booking: BookingApi, noShow: boolean) => {
     if (noShow && !confirm(`Mark ${booking.customerName} as a no-show for this booking?`)) return;
@@ -328,6 +264,7 @@ export default function AdminBookingsPage() {
 
   function BookingCard({ booking }: { booking: BookingApi }) {
     const past = isBookingFinished(booking);
+    const bill = billOf(booking);
     const canManage = canManageBooking(booking);
     const canCancel = isActiveBooking(booking);
     const canMarkNoShow = isActiveBooking(booking) && hasGameStarted(booking);
@@ -350,7 +287,7 @@ export default function AdminBookingsPage() {
               <StatusBadge color="var(--fg-3)">Finished</StatusBadge>
             )}
             <StatusBadge color={booking.paymentStatus === "PAID" ? "var(--accent)" : "#F4D35E"}>
-              {booking.paymentStatus === "PAID" ? paidLabel(booking.paymentMethod) : "Pending"}
+              {paymentLabel(booking)}
             </StatusBadge>
             <StatusBadge color="#7DD3FC">
               {booking.slots[0]?.activity === "PICKLEBALL"
@@ -361,13 +298,15 @@ export default function AdminBookingsPage() {
           </div>
           <div style={{ textAlign: "right" }}>
             <span style={{ display: "block", fontFamily: "var(--f-mono)", fontSize: "18px", fontWeight: 600, color: booking.paymentStatus === "PAID" ? "var(--accent)" : "var(--fg)", letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>
-              NPR {(booking.paymentStatus === "PAID" ? booking.paidAmount ?? booking.totalPrice : booking.totalPrice).toLocaleString()}
+              NPR {(booking.paymentStatus === "PAID" ? bill.paid : bill.total).toLocaleString()}
             </span>
-            {booking.paymentStatus === "PAID" && booking.paidAmount !== null && booking.paidAmount !== undefined && booking.paidAmount !== booking.totalPrice ? (
-              <span style={{ display: "block", marginTop: 3, fontSize: "11px", color: "var(--fg-dim)" }}>
-                Booked at NPR {booking.totalPrice.toLocaleString()}
-              </span>
-            ) : null}
+            {[
+              bill.items > 0 ? `Court ${bill.court.toLocaleString()} + items ${bill.items.toLocaleString()}` : "",
+              booking.paymentStatus !== "PAID" && bill.paid > 0 ? `Paid ${bill.paid.toLocaleString()} so far` : "",
+              booking.paymentStatus === "PAID" && bill.paid !== bill.total ? (bill.items > 0 ? `Bill was NPR ${bill.total.toLocaleString()}` : `Booked at NPR ${bill.total.toLocaleString()}`) : "",
+            ].filter(Boolean).map((line) => (
+              <span key={line} style={{ display: "block", marginTop: 3, fontSize: "12px", color: "var(--fg-dim)" }}>{line}</span>
+            ))}
           </div>
         </div>
 
@@ -399,6 +338,11 @@ export default function AdminBookingsPage() {
           </div>
         </div>
 
+        {booking.items.length > 0 && (
+          <p className="mb-3.5 break-words text-sm leading-6 text-[var(--fg-3)]">
+            <span className="text-[var(--fg-dim)]">Items:</span> {itemsLabel(booking.items)}
+          </p>
+        )}
         {booking.paymentNote && (
           <p className="mb-3.5 break-words text-sm leading-6 text-[var(--fg-3)]">
             <span className="text-[var(--fg-dim)]">Payment note:</span> {booking.paymentNote}
@@ -415,10 +359,19 @@ export default function AdminBookingsPage() {
 
           {!past && (
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+              {canManage && (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => showBill(booking.id, "items")}
+                  disabled={processingId === booking.id}
+                >
+                  Items
+                </button>
+              )}
               {booking.paymentStatus === "PENDING" && canManage ? (
                 <button
                   className="btn btn-primary btn-sm"
-                  onClick={() => openPaymentDialog(booking)}
+                  onClick={() => showBill(booking.id, "payment")}
                   disabled={processingId === booking.id}
                 >
                   {processingId === booking.id ? "Updating..." : "Mark paid"}
@@ -426,7 +379,7 @@ export default function AdminBookingsPage() {
               ) : canManage ? (
                 <button
                   className="btn btn-ghost btn-sm"
-                  onClick={() => openPaymentDialog(booking)}
+                  onClick={() => showBill(booking.id, "payment")}
                   disabled={processingId === booking.id}
                 >
                   Edit payment
@@ -466,10 +419,19 @@ export default function AdminBookingsPage() {
 
           {past && (
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+              {canManage && (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => showBill(booking.id, "items")}
+                  disabled={processingId === booking.id}
+                >
+                  Items
+                </button>
+              )}
               {booking.paymentStatus === "PAID" && canManage && (
                 <button
                   className="btn btn-ghost btn-sm"
-                  onClick={() => openPaymentDialog(booking)}
+                  onClick={() => showBill(booking.id, "payment")}
                   disabled={processingId === booking.id}
                 >
                   Edit payment
@@ -478,7 +440,7 @@ export default function AdminBookingsPage() {
               {booking.paymentStatus === "PENDING" && canManage && (
                 <button
                   className="btn btn-primary btn-sm"
-                  onClick={() => openPaymentDialog(booking)}
+                  onClick={() => showBill(booking.id, "payment")}
                   disabled={processingId === booking.id}
                 >
                   {processingId === booking.id ? "Updating..." : "Mark paid"}
@@ -719,137 +681,18 @@ export default function AdminBookingsPage() {
         </div>
       </section>
 
-      <ModalShell
-        open={!!paymentBooking}
-        onClose={() => {
-          if (!processingId) {
-            setPaymentBooking(null);
-            setPaymentAmount("");
-          }
-        }}
-        panelClassName="max-w-md"
-      >
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="payment-dialog-title"
-          className="overflow-hidden rounded-[26px] border border-white/10 bg-[#10161D]"
-        >
-          <div className="border-b border-white/10 px-5 py-4 sm:px-6">
-            <h2 id="payment-dialog-title" className="text-2xl font-semibold tracking-[-0.035em] text-white">
-              {correctingPayment ? "Edit payment" : "How much was paid?"}
-            </h2>
-            <p className="mt-1 text-sm leading-6 text-[var(--fg-3)]">
-              {correctingPayment
-                ? "Sales will update. The payment date stays the same."
-                : "Enter the final amount after any discount."}
-            </p>
-          </div>
-
-          <div className="space-y-4 px-5 py-4 sm:px-6">
-            <div className="flex items-center justify-between gap-4 rounded-[14px] border border-white/10 bg-white/[0.025] px-4 py-3">
-              <span className="text-sm text-[var(--fg-3)]">Original booking price</span>
-              <span className="font-mono text-sm font-semibold text-white tabular-nums">
-                NPR {(paymentBooking?.totalPrice ?? 0).toLocaleString()}
-              </span>
-            </div>
-
-            <label className="block">
-              <span className="mb-2 block text-sm text-[var(--fg-3)]">Final amount paid</span>
-              <div className="flex items-center rounded-[14px] border border-white/10 bg-[#0B0F14] px-4 transition focus-within:border-[var(--accent)]">
-                <span className="font-mono text-sm text-[var(--fg-dim)]">NPR</span>
-                <input
-                  type="number"
-                  min="0"
-                  max="1000000"
-                  step="1"
-                  inputMode="numeric"
-                  value={paymentAmount}
-                  onChange={(event) => setPaymentAmount(event.target.value)}
-                  className="min-w-0 flex-1 bg-transparent px-3 py-3.5 font-mono text-lg font-semibold text-white outline-none tabular-nums"
-                />
-              </div>
-            </label>
-
-            {paymentBooking && Number(paymentAmount) < paymentBooking.totalPrice && Number(paymentAmount) >= 0 ? (
-              <p className="text-xs text-[var(--accent)]">
-                Discount recorded: NPR {(paymentBooking.totalPrice - Number(paymentAmount)).toLocaleString()}
-              </p>
-            ) : null}
-
-            <fieldset>
-              <legend className="mb-2 text-sm text-[var(--fg-3)]">Paid by</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {PAYMENT_METHODS.map((method) => (
-                  <button
-                    key={method}
-                    type="button"
-                    aria-pressed={paymentMethod === method}
-                    onClick={() => {
-                      setPaymentMethod(method);
-                      setActionError("");
-                    }}
-                    className={`rounded-[14px] border px-4 py-3.5 text-base font-semibold transition ${paymentMethod === method ? "border-[var(--accent)] bg-[#B8FF3B]/10 text-[var(--accent)]" : "border-white/10 text-white hover:border-white/25"}`}
-                  >
-                    {PAYMENT_METHOD_LABEL[method]}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-
-            <label className="block">
-              <span className="mb-2 block text-sm text-[var(--fg-3)]">Note (optional)</span>
-              <input
-                type="text"
-                maxLength={PAYMENT_NOTE_MAX}
-                value={paymentNote}
-                onChange={(event) => setPaymentNote(event.target.value)}
-                placeholder="For example: regular player discount"
-                className="block w-full rounded-[14px] border border-white/10 bg-[#0B0F14] px-4 py-3 text-base text-white outline-none transition placeholder:text-[var(--fg-dim)] focus:border-[var(--accent)]"
-              />
-            </label>
-
-            {correctingPayment ? (
-              <button
-                type="button"
-                className="min-h-11 text-sm text-red-300 underline underline-offset-4 hover:text-red-200 disabled:opacity-50"
-                disabled={!!processingId}
-                onClick={handleUndoPayment}
-              >
-                Not paid after all? Remove this payment
-              </button>
-            ) : null}
-
-            {actionError && paymentBooking ? (
-              <p className="rounded-xl border border-red-400/20 bg-red-400/[0.05] px-3 py-2.5 text-xs text-red-300">
-                {actionError}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="flex justify-end gap-3 border-t border-white/10 px-5 py-4 sm:px-6">
-            <button
-              type="button"
-              className="btn btn-ghost"
-              disabled={!!processingId}
-              onClick={() => {
-                setPaymentBooking(null);
-                setPaymentAmount("");
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary flex-1 justify-center sm:flex-none"
-              disabled={!!processingId || !paymentMethod || paymentAmount === "" || Number(paymentAmount) < 0}
-              onClick={handleSavePayment}
-            >
-              {processingId ? "Saving..." : !paymentMethod ? "Choose cash or QR" : correctingPayment ? "Save changes" : "Confirm payment"}
-            </button>
-          </div>
-        </div>
-      </ModalShell>
+      <ItemsDialog
+        booking={openBill?.window === "items" ? billBooking : null}
+        onClose={() => setOpenBill(null)}
+        onBill={saveBill}
+        onPay={() => billBooking && showBill(billBooking.id, "payment")}
+      />
+      <PaymentDialog
+        booking={openBill?.window === "payment" ? billBooking : null}
+        onClose={() => setOpenBill(null)}
+        onBill={saveBill}
+        onSaved={setActionMessage}
+      />
     </main>
   );
 }

@@ -41,7 +41,7 @@ function RevenueBars({ data }: { data: Insights }) {
         </span>
         <span className="font-mono text-xl font-semibold tabular-nums text-white">{npr(current.bookedValue)}</span>
         <span className="text-xs text-[var(--fg-3)]">
-          {npr(current.collected + current.otherSales)} collected{current.otherSales > 0 ? ` (${npr(current.otherSales)} from other sales)` : ""} · {current.hours} hr{current.hours === 1 ? "" : "s"} · {current.noShows} no-show{current.noShows === 1 ? "" : "s"}
+          {npr(current.collected + current.otherSales)} collected{current.otherSales > 0 ? ` (${npr(current.otherSales)} from items and other sales)` : ""} · {current.hours} hr{current.hours === 1 ? "" : "s"} · {current.noShows} no-show{current.noShows === 1 ? "" : "s"}
         </span>
       </div>
 
@@ -96,7 +96,7 @@ function RevenueBars({ data }: { data: Insights }) {
       <div className="sr-only">
         <table>
           <caption>Booked value by {data.period}</caption>
-          <thead><tr><th>Period</th><th>Booked</th><th>Collected from games</th><th>Other sales</th><th>Hours</th><th>No-shows</th></tr></thead>
+          <thead><tr><th>Period</th><th>Booked</th><th>Collected from games</th><th>Items and other sales</th><th>Hours</th><th>No-shows</th></tr></thead>
           <tbody>
             {data.periods.map((p) => (
               <tr key={p.key}><td>{p.label}</td><td>{p.bookedValue}</td><td>{p.collected}</td><td>{p.otherSales}</td><td>{p.hours}</td><td>{p.noShows}</td></tr>
@@ -256,7 +256,7 @@ export default function SalesInsights({ version = 0 }: { version?: number }) {
 
   const tiles = [
     { label: "Booked value", value: npr(data.totals.bookedValue) },
-    { label: "Total collected", value: npr(data.totals.collected + data.totals.otherSales), note: data.totals.otherSales > 0 ? `${npr(data.totals.otherSales)} from other sales` : undefined },
+    { label: "Total collected", value: npr(data.totals.collected + data.totals.otherSales), note: data.totals.otherSales > 0 ? `${npr(data.totals.otherSales)} from items and other sales` : undefined },
     { label: "Hours played", value: String(data.totals.hours) },
     { label: "No-show rate", value: pct(data.totals.noShowRate), note: `${data.totals.noShows} no-show${data.totals.noShows === 1 ? "" : "s"}` },
   ];

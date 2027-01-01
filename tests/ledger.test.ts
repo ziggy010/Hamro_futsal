@@ -38,7 +38,7 @@ test("only a current, genuine sign-in of the ledger's owners is accepted", async
 });
 
 test("payments are added up by play date, activity and method", () => {
-  const futsal = { bookingDate: "2026-12-27T00:00:00.000Z", totalPrice: 1200, paidAmount: null, paymentMethod: "CASH" as const, slots: [{ activity: "FUTSAL" as const, startHour: 18, courtNumber: 1, price: 1200 }] };
+  const futsal = { bookingDate: "2026-12-27T00:00:00.000Z", totalPrice: 1200, paymentStatus: "PAID" as const, paidAmount: null, paymentMethod: "CASH" as const, slots: [{ activity: "FUTSAL" as const, startHour: 18, courtNumber: 1, price: 1200 }] };
   assert.deepEqual(ledgerLines([
     futsal,
     { ...futsal, paidAmount: 1000, slots: [{ ...futsal.slots[0], startHour: 8 }, { ...futsal.slots[0], startHour: 7 }] },
@@ -59,4 +59,16 @@ test("a payment shared over its hours always adds up", () => {
   assert.deepEqual(shareByHour(1500, [{ startHour: 8, price: 1000 }, { startHour: 7, price: 500 }]).map((s) => [s.slot.startHour, s.amount]), [[7, 500], [8, 1000]]);
   assert.deepEqual(shareByHour(500, [{ startHour: 7, price: 0 }, { startHour: 8, price: 0 }]).map((s) => s.amount), [250, 250]);
   assert.deepEqual(shareByHour(500, []), []);
+});
+
+test("a bill paid in cash and QR reaches the ledger by method, with items apart from the court", () => {
+  const line = ledgerLines([{
+    bookingDate: "2027-01-02T00:00:00.000Z", totalPrice: 800, paymentStatus: "PENDING", paidAmount: null, paymentMethod: null,
+    slots: [{ activity: "FUTSAL", startHour: 18, courtNumber: 1, price: 800 }],
+    items: [{ itemId: "water", name: "Water", price: 20, quantity: 5 }],
+    payments: [{ id: "a", amount: 600, method: "QR" }, { id: "b", amount: 75, method: "CASH" }],
+  }], []);
+  assert.deepEqual(line.map(({ kind, method, amount, hours }) => [kind, method, amount, hours.map((h) => h.amount)]), [
+    ["futsal", "qr", 575, [575]], ["other", "cash", 75, []], ["other", "qr", 25, []],
+  ]);
 });
